@@ -90,6 +90,20 @@ await run('scroll', desktop, async (page) => {
   return { steps, first, jumps: jumps.length, jumpSample: jumps.slice(0, 5), bad: bad.slice(0, 4), pass: bad.length === 0 && jumps.length === 0 };
 });
 
+// A post made long in place (X's "Show more") is short again when X mounts it anew:
+// its old height must not stay as a hole.
+await run('collapsedPost', desktop, async (page) => {
+  await page.evaluate(() => { const d = document.createElement('div'); d.style.height = '2600px'; document.querySelector('[data-fc-host] .media').after(d); window.__first = d.closest('[data-testid="cellInnerDiv"]'); });
+  await page.waitForTimeout(400);
+  await page.mouse.move(700, 400);
+  for (let i = 0; i < 16; i++) { await page.mouse.wheel(0, 450); await page.waitForTimeout(100); }
+  const unmounted = await page.evaluate(() => !window.__first.isConnected);
+  for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, -450); await page.waitForTimeout(100); }
+  await page.waitForTimeout(300);
+  const s = await look(page);
+  return { unmounted, s, pass: unmounted && good(s, 2) };
+});
+
 // X's own menu item replaces the post in its live cell; Undo brings it back.
 await run('notInterested', desktop, async (page) => {
   const id = await page.evaluate(() => document.querySelector('[data-testid="caret"]').closest('[data-testid="cellInnerDiv"]').__it.id);

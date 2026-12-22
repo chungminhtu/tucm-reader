@@ -35,13 +35,18 @@ next person can reproduce results instead of guessing.
 - X measures a cell when it mounts, before our observers run. `presize()` therefore writes
   style rules keyed by the `translateY` value for known unmounted cells.
 - X fills a remounted post over time (shorter, sometimes ~95px taller for a moment).
-  `HOLD` keeps the known height meanwhile (fill takes ~64ms; an expanded "Show more" post
-  really collapses, so do not hold for long); empty cells (`x:`) are not held.
+  `HOLD` keeps the known height meanwhile (fill took ~64ms live; one post came back
+  3435px -> 791px for good, probably an expanded "Show more", so do not hold for long); empty cells (`x:`) are not held.
 - Hidden ads (`data-xab-hidden`) keep a 1px wrapper with no content and
   `pointer-events: none`, else the wrapper covers another card's buttons.
 - Use `viewWidth()` (clientWidth), not `innerWidth`: a too wide post grows `innerWidth`
   on a phone and the grid would jump to the tablet columns.
 - No `:has()` in `x.css` (very slow here): `tagPosts/tagCell` set `data-fc-*` marks.
+- Scroll cost, live, 4 columns at 2056px, scripted main-thread scroll: ~42ms per frame
+  against ~15ms for X's single column. Our script is ~100ms per 8 screens; long frames show
+  ~0ms style and 1-5ms render, and hiding the posts gives 15ms: it is painting. Tried
+  without a clear gain: hiding far cards, will-change, contain, no radius/blur/video.
+- Seen once, not explained: scrollY went 4287 -> 10614 by itself (0 of 8 later live runs).
 - Limits: a post much taller than ~2500px can be unmounted by X while its end is still
   visible. The logged-out site serves a new client without `cellInnerDiv`; if X moves an
   account to it, the grid has nothing to work on.
@@ -55,7 +60,7 @@ next person can reproduce results instead of guessing.
   userscript on `test/x-fixture.html`, a stand-in for X's virtualizer (shared code in
   `test/grid-harness.mjs`). Real mouse/tap on the button the user sees; asserts
   `isTrusted`, one hit, the right post, the menu beside ⋯, no overlap/hole/jump.
-  `USERSCRIPT=<file>` runs another build: the clone grid of 1.2.51 fails all 8 cases.
+  `USERSCRIPT=<file>` runs another build: the clone grid of 1.2.51 fails them.
 - `node test/live-x.mjs`, `node test/live-mobile-ptr.mjs`: real x.com, READ-ONLY, need a
   logged-in profile `~/.cache/tucm-x-profile` (missing on this machine since 2026-12).
 - Live measuring in the owner's browser: a tab of your own that stays visible (a hidden
