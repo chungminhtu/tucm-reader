@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromePath } from './grid-harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const videoDir = path.join(root, 'artifacts/videos-update');
-const exe = process.env.HOME +
-  '/Library/Caches/ms-playwright/chromium-1252/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+const exe = chromePath();
 fs.mkdirSync(videoDir, { recursive: true });
 const info = JSON.parse(fs.readFileSync(path.join(dist, 'update.json'), 'utf8'));
 

@@ -16,7 +16,7 @@ Shared files — the ONLY copies. Both targets load them UNCHANGED (no string su
 | File | What |
 |------|------|
 | `public/x-adblock.js` | ad hiding: label scan + no-`<time>` signal, active MutationObserver + 1 s sweep, hides with `data-xab-hidden` (never `.remove()`) — on EVERY x.com page, grid or not |
-| `public/x-masonry.js` | masonry grid, reader, menus, columns, grid on/off |
+| `public/x-masonry.js` | masonry grid on X's own cells, columns, button bar, grid on/off |
 | `src/content/x.css` | grid layout |
 
 Userscript-only glue: `userscript/shim.js` (chrome.* → GM_*), `userscript/panel.js` (Aa panel).
@@ -63,9 +63,7 @@ The user does not want to be asked each time. "bump build and commit push always
   exempt, isolated world). Layout in `src/content/x.css`. `src/content/main.ts`
   is CSP-blocked on x.com, so X typography is re-implemented inside
   `x-masonry.js`.
-- Test it on live x.com over CDP (no Playwright): see `HANDOFF.md` and `test/`.
-  Launch Chrome with `--remote-debugging-port=9222`, then
-  `node test/live-cdp-inject.js` and READ the screenshots.
-- x.com is fully lazy/virtualized: images, media, and avatars only load when a
-  cell enters X's viewport. Harvest waits for readiness and scrolls the
-  background timeline gently so media loads before cloning.
+- The grid IS X's own `cellInnerDiv` cells, positioned with CSS only (`HANDOFF.md`
+  section 1). NEVER clone or move X's nodes, and never forward or simulate a click
+  (owner rule, 2026-12-22): X's buttons must stay X's.
+- Tests: `test/run-masonry-*.mjs` (fixture), `test/live-*.mjs` (real x.com, read-only).

@@ -36,7 +36,7 @@ export default defineManifest({
     run_at: 'document_start',
   }, {
     // Plain classic JS from public/ (not bundled as a module) so it runs under
-    // X's strict CSP: clone-based masonry reader with infinite scroll.
+    // X's strict CSP: masonry columns on X's own live posts.
     js: ['public/x-masonry.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',
@@ -48,9 +48,6 @@ export default defineManifest({
   host_permissions: [
     'https://fonts.googleapis.com/*',
     'https://fonts.gstatic.com/*',
-    // In-card video playback on X: background fetches the public syndication
-    // JSON (page CSP/CORS block it from the content script).
-    'https://cdn.syndication.twimg.com/*',
     // Self-update button (popup -> update.html): version + file list on the dist server.
     'http://minhtu-m5max-64gb.netbird.selfhosted/*',
     'http://192.168.8.180/*',

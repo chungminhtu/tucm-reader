@@ -7,12 +7,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromePath, look } from './grid-harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'artifacts/videos-live');
 fs.mkdirSync(out, { recursive: true });
 const PROFILE = process.env.X_PROFILE || path.join(os.homedir(), '.cache/tucm-x-profile');
-const CFT = process.env.XAB_CHROME || path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1252/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+const CFT = chromePath();
 const STATUS = process.argv[2] || 'https://x.com/jamesonhodge/status/2118733265372860826';
 const DIST = path.join(root, 'dist');
 
@@ -42,29 +43,24 @@ res.status = await page.evaluate(() => ({
 }));
 await page.screenshot({ path: path.join(out, 'live-status.png') });
 
-// 2) Desktop grid: condensed-media quote (real card fixture) keeps X's row on a wide card (stacking is for narrow cards only).
+// 2) Desktop grid on X's own cells: columns, no overlap, every visible button reachable,
+// before and after scrolling down and up.
 await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded' });
-await page.waitForSelector('#fc-grid .fc-card', { timeout: 40000 }).catch(() => {});
+await page.waitForSelector('[data-fc-host] article', { timeout: 40000 }).catch(() => {});
 await page.waitForTimeout(3000);
-res.condensed = await page.evaluate((html) => {
-  const col = document.querySelector('#fc-grid .fc-col');
-  if (!col) return { error: 'no grid' };
-  col.insertAdjacentHTML('afterbegin', html);
-  const card = col.firstElementChild; card.scrollIntoView({ block: 'start' });
-  const m = card.querySelector('[data-testid="testCondensedMedia"]');
-  const t = m.parentElement.querySelector('[data-testid="tweetText"]');
-  const q = m.closest('div[role="link"]').getBoundingClientRect(), mr = m.getBoundingClientRect(), tr = t.getBoundingClientRect();
-  return { cardW: Math.round(card.getBoundingClientRect().width), rowDir: getComputedStyle(m.parentElement).flexDirection,
-    thumb: [Math.round(mr.width), Math.round(mr.height)], textIndent: Math.round(tr.left - q.left), textW: Math.round(tr.width) };
-}, fs.readFileSync(path.join(root, 'test/fixtures/live-quote-compact-card.html'), 'utf8'));
-await page.waitForTimeout(1000);
-await page.screenshot({ path: path.join(out, 'live-grid-condensed.png') });
+res.grid = [await look(page)];
+for (const dy of [900, -900]) {
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, dy); await page.waitForTimeout(700); }
+  await page.waitForTimeout(3500);
+  res.grid.push(await look(page));
+}
+await page.screenshot({ path: path.join(out, 'live-grid.png') });
 
 const v = page.video();
 await ctx.close();
 console.log(JSON.stringify(res, null, 1));
 console.log('Video:', v && await v.path());
-// Desktop card is wide (> 320px): X's own row layout stays; the thumbnail must not blow up.
-const pass = res.status.adblockStyle && res.status.visibleAdLabels === 0 && res.condensed.cardW > 320 && res.condensed.rowDir === 'row' && res.condensed.thumb[0] < 200;
+const pass = res.status.adblockStyle && res.status.visibleAdLabels === 0 &&
+  res.grid.every((g) => g.on && g.cols >= 2 && g.lefts === g.cols && g.overlaps === 0 && g.miss === 0 && g.hit > 0 && g.ads === 0 && g.clones === 0);
 console.log(pass ? 'PASS' : 'FAIL');
 process.exit(pass ? 0 : 1);

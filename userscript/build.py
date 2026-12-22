@@ -28,7 +28,7 @@ hdr = f"""// ==UserScript==
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
 // @version      {time.strftime('%Y.%m%d.%H%M')}
-// @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts + syndication.twimg.com only.
+// @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
 // @run-at       document-start
@@ -38,7 +38,6 @@ hdr = f"""// ==UserScript==
 // @grant        GM_registerMenuCommand
 // @connect      fonts.googleapis.com
 // @connect      fonts.gstatic.com
-// @connect      cdn.syndication.twimg.com
 // @noframes
 // @downloadURL  {U}
 // @updateURL    {U}

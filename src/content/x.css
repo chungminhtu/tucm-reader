@@ -1,55 +1,87 @@
-/* X (Twitter) full-width masonry reader — static CSS (bypasses X CSP).
-   Pairs with public/x-masonry.js (the masonry overlay + native thread reader).
+/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).
+   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here
+   covers, clones or disables X's controls.
 
-   html.fc-home is toggled by the masonry script whenever the grid is mounted
-   (i.e. on /home, and it STAYS on while the thread reader is open). It hides the
-   left nav and BOTH sidebars for a full-width layout. On any other route with the
-   grid unmounted the class is absent, so X's native layout is left untouched. */
+   html.fc-home   the grid is on (/home).
+   html.fc-multi  two or more columns; with one column X keeps its own positions.
+   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */
 
-/* Keep X's LEFT nav (header[role="banner"]) visible so the user can navigate;
-   hide only the RIGHT sidebar (trends / who-to-follow). Applies to the grid and
-   to the thread reader (the class stays on while reading). */
+/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */
 html.fc-home [data-testid="sidebarColumn"] {
   display: none !important;
 }
-html.fc-home main[role="main"] {
-  overflow-x: hidden !important;
+html.fc-home header[role="banner"] {
+  flex-grow: 0 !important;
 }
-html.fc-home {
-  overflow-x: hidden !important;
-}
-/* Pin X's centered nav rail (the fixed header>div>div) to the far-left edge so
-   there is no empty gutter to its left; the grid then offsets by the rail width. */
+/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */
 html.fc-home header[role="banner"] > div > div {
   left: 0 !important;
 }
-/* Reader: with the sidebars gone the native primary column would pin to the left,
-   so center it and give it a comfortable reading width. */
-html.fc-home [data-testid="primaryColumn"] {
+html.fc-home main[role="main"] {
+  align-items: stretch !important;
+  min-width: 0 !important;
+}
+html.fc-home [data-fc-wide] {
   width: 100% !important;
-  max-width: 800px !important;
-  margin: 0 auto !important;
+  max-width: none !important;
 }
 
-/* Floating close button, shown only while the lightbox reader is open. Sits
-   above the modal (z-index) so it's always clickable. */
-#fc-back {
-  display: none;
-  position: fixed;
-  top: 16px;
-  right: 16px;
-  z-index: 100002;
-  padding: 8px 14px;
-  font: 600 14px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #fff;
-  background: #1d9bf0;
-  border: none;
-  border-radius: 9999px;
-  cursor: pointer;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+/* Columns. X's inline translateY stays untouched but is overridden here; the script
+   sets the variables on each cell. The wrapper height drives X's virtualizer. */
+html.fc-multi [data-testid="primaryColumn"] [data-testid="cellInnerDiv"] {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: var(--fc-w) !important;
+  height: var(--fc-h, auto) !important;
+  overflow: visible !important;
+  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;
 }
-#fc-back:hover {
-  background: #1a8cd8;
+/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */
+html.fc-multi [data-testid="cellInnerDiv"][data-xab-hidden] {
+  display: block !important;
+  pointer-events: none !important; /* never over a visible card's buttons */
+}
+html.fc-multi [data-testid="cellInnerDiv"][data-xab-hidden] > * {
+  display: none !important;
+}
+/* The card is the cell's content box. X draws its divider there: replace it. */
+html.fc-multi [data-fc-card] > div {
+  box-sizing: border-box;
+  border: 1px solid rgba(128, 128, 128, 0.25) !important;
+  border-radius: 14px;
+}
+html.fc-multi [data-fc-host] article {
+  border-radius: 14px;
+  max-width: 100%;
+}
+
+/* Text and media use the full card width: the avatar column sits in the row's
+   top-left corner and only the header line (user name, "..." menu) is indented. */
+html.fc-home [data-fc-row] {
+  display: block !important;
+  position: relative !important;
+  min-height: 40px !important;
+}
+html.fc-home [data-fc-av] {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 40px !important;
+  height: 40px !important;
+  margin: 0 !important;
+  z-index: 1;
+}
+html.fc-home [data-fc-hdr] {
+  margin-left: 52px !important;
+  min-height: 40px !important;
+}
+
+/* Read easily: never clamp tweet text X already loaded. */
+[data-testid="tweetText"] {
+  -webkit-line-clamp: unset !important;
+  max-height: none !important;
+  overflow: visible !important;
 }
 
 /* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and
@@ -106,190 +138,24 @@ html.fc-home [data-testid="primaryColumn"] {
   background: #1a8cd8;
 }
 
-/* Rows/table mode: CSS grid (set inline by the script). Cards align at the top
-   of each row and are separated by a consistent divider line instead of the
-   staggered masonry border. */
-#fc-grid.fc-rows .fc-card {
-  border: none;
-  border-top: 1px solid rgba(128, 128, 128, 0.35);
-  border-radius: 0;
-}
-
-/* Masonry columns (explicit flex columns — performant; NOT CSS column-count). */
-#fc-grid .fc-col {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-#fc-grid .fc-card {
-  position: relative !important;
-  transform: none !important;
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  border: 1px solid rgba(128, 128, 128, 0.25);
-  border-radius: 14px;
-  overflow: hidden;
-  /* Cards always grow to content — no height cap, no inner scrollbar. */
-  max-height: none;
-  /* The card is NOT a button: text selects/copies, images right-click save.
-     Only the reply (chat) icon opens the thread reader. */
-  cursor: auto;
-  user-select: text;
-  -webkit-touch-callout: none;
-}
-/* The clone keeps X's own cell divider (border-bottom on the cell's first
-   child). The card already has a border, so drop X's to avoid a double line. */
-#fc-grid .fc-card > * {
-  border-bottom-width: 0 !important;
-}
-#fc-grid .fc-card [data-testid="tweetText"] {
-  cursor: text;
-  -webkit-touch-callout: default;
-}
-/* Action buttons (reply/like/repost/bookmark/share/⋯) forward to the live cell
-   — they are real click targets, so show a pointer. */
-#fc-grid .fc-card [data-testid="reply"],
-#fc-grid .fc-card [role="group"] button,
-#fc-grid .fc-card [data-testid="caret"],
-#fc-grid .fc-card [data-testid="videoPlayer"],
-#fc-grid .fc-card [data-testid="videoComponent"] {
-  cursor: pointer;
-}
-/* X's menus/dialogs (share, ⋯, repost) portal into #layers, which sits in a
-   z-index:0 ancestor stacking context. The overlay is therefore mounted INSIDE
-   #layers (see x-masonry.js mount()) as an earlier sibling, so those menus —
-   later siblings — paint above the grid. No z-index override needed here. */
-
-/* In-card video player (syndication mp4 swapped in on click). */
-#fc-grid .fc-card video.fc-video {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 80vh;
-  background: #000;
-  border-radius: 12px;
-}
-/* Long posts (taller than the cap) scroll inline instead of showing "Show more".
-   The 8px scrollbar gutter is always reserved (no layout shift) but the thumb is
-   transparent until you hover the card — "hover to get a scrollbar". */
-#fc-grid .fc-card.fc-clipped {
-  overflow-y: auto;
-}
-#fc-grid .fc-card.fc-clipped::-webkit-scrollbar {
-  width: 8px;
-}
-#fc-grid .fc-card.fc-clipped::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 4px;
-}
-#fc-grid .fc-card.fc-clipped:hover::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.55);
-}
-#fc-grid .fc-card * {
-  min-width: 0 !important;
-  max-width: 100% !important;
-}
-
-/* Read easily: never clamp/truncate tweet text — show every post in full. Kills
-   X's line-clamp so cloned cards (whose "Show more" React handler is dead) still
-   render the whole caption. The masonry script also rewrites any remaining
-   "Show more" link into a real anchor to the post. */
-#fc-grid .fc-card [data-testid="tweetText"],
-[data-testid="tweetText"] {
-  -webkit-line-clamp: unset !important;
-  max-height: none !important;
-  overflow: visible !important;
-}
-
-/* Avatar: X clips it with clip-path: url(#shape-circle), an SVG clipPath that
-   does NOT resolve inside our cloned overlay → the avatar renders unclipped
-   (square). Force a real CSS circle with an explicit 40x40 box (opt out of the
-   generic `.fc-card * { max-width:100% }`, which would otherwise shrink it). */
-#fc-grid .fc-card [data-testid="Tweet-User-Avatar"],
-#fc-grid .fc-card [data-testid="Tweet-User-Avatar"] * {
-  clip-path: none !important;
-}
-#fc-grid .fc-card [data-testid="Tweet-User-Avatar"],
-#fc-grid .fc-card [data-testid="Tweet-User-Avatar"] div,
-#fc-grid .fc-card [data-testid="Tweet-User-Avatar"] img {
-  width: 40px !important;
-  height: 40px !important;
-  max-width: none !important;
-  border-radius: 9999px !important;
-  overflow: hidden !important;
-}
-
-/* Content full width WITHOUT overlap. A floated avatar column does not work:
-   X's tweet-text wrapper is display:flex (a BFC root), so the whole box is
-   pushed beside the float for its entire height — a tall empty strip. Instead
-   the avatar column is absolutely positioned in the row's top-left corner and
-   ONLY the tagged header line (.fc-hdr, holds the user name) is indented past
-   it; text and media below span the full card width. Classes are tagged by the
-   masonry script. */
-#fc-grid .fc-card .fc-row {
-  display: block !important;
-  position: relative !important;
-  min-height: 40px !important;
-}
-#fc-grid .fc-card .fc-avcol {
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  width: 40px !important;
-  min-width: 40px !important;
-  max-width: 40px !important;
-  /* Cap to the avatar itself: X leaves a tall thread-connector / spacer in
-     this column; clip it so it can't paint over the full-width content. */
-  height: 40px !important;
-  overflow: hidden !important;
-  margin: 0 !important;
-}
-#fc-grid .fc-card .fc-content {
-  display: block !important;
-  width: auto !important;
-  overflow: visible !important;
-}
-#fc-grid .fc-card .fc-content .fc-hdr {
-  margin-left: 52px !important;
-  min-height: 40px !important;
-}
-
-/* Mobile: flush cards, tighter column gap, keep avatar overlay + hdr indent. */
+/* Phone columns: cards touch, one divider per post, tighter padding. */
 @media (max-width: 599px) {
-  /* One divider per post (like X): cards touch, only a bottom border. */
-  #fc-grid .fc-col {
-    gap: 0;
-  }
-  #fc-grid .fc-card {
-    border-radius: 0;
-    border: none;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.35);
-  }
-  #fc-grid .fc-card article {
+  [data-fc-host] article {
     padding-left: 8px !important;
     padding-right: 8px !important;
-  }
-  #fc-grid .fc-card .fc-content .fc-hdr {
-    margin-left: 48px !important;
   }
 }
 
 /* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]
-   sized for its ~550px column. In a narrow grid card (measured live: 204px card,
-   2 mobile columns) that leaves a tall, empty thumbnail column and squeezes the
-   quote text to ~115px. Stack it there: thumbnail on top, text full width below.
-   Wide cards (measured 490px desktop) keep X's own row — stacking made a 454px thumb. */
-#fc-grid .fc-card {
+   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */
+html.fc-home [data-fc-card] > div {
   container-type: inline-size;
 }
 @container (max-width: 319px) {
-  #fc-grid .fc-card div:has(> [data-testid="testCondensedMedia"]) {
+  html.fc-home [data-fc-condensed] {
     flex-direction: column !important;
   }
-  #fc-grid .fc-card div:has(> [data-testid="testCondensedMedia"]) > * {
+  html.fc-home [data-fc-condensed] > * {
     width: 100% !important;
     flex-basis: auto !important;
     margin-left: 0 !important;
@@ -310,7 +176,7 @@ html, body {
 }
 
 /* Quoted post: a light gray box, so a quote is clear from the post around it. */
-article div[role="link"]:has([data-testid="User-Name"]) {
+[data-fc-quote] {
   background-color: rgba(128, 128, 128, 0.12) !important;
 }
 
@@ -320,10 +186,10 @@ article div[role="link"]:has([data-testid="User-Name"]) {
    with our line-clamp override above, that 0px-wide text wraps one character per
    line and stretches the quote box to thousands of pixels of empty gray space.
    Stack the row vertically so the article card and any quote text sit cleanly. */
-article div[role="link"]:has([data-testid="User-Name"]) div:has(> * [data-testid="article-cover-image"]):has(> * [data-testid="tweetText"]) {
+[data-fc-stack] {
   flex-direction: column !important;
 }
-article div[role="link"]:has([data-testid="User-Name"]) div:has(> * [data-testid="article-cover-image"]):has(> * [data-testid="tweetText"]) > * {
+[data-fc-stack] > * {
   width: 100% !important;
   flex-basis: auto !important;
   margin-left: 0 !important;

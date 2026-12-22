@@ -1,8 +1,8 @@
 # Handoff — X (Twitter) masonry reader: how it was tested & fixed
 
-Scope: the full-width masonry reader + native thread reader that the extension
-overlays on `x.com/home`. All of it lives in **`public/x-masonry.js`** (behaviour)
-and **`src/content/x.css`** (layout), registered by `manifest.config.ts`.
+Scope: the full-width masonry grid the extension makes of `x.com/home`. It lives in
+**`public/x-masonry.js`** (behaviour) and **`src/content/x.css`** (layout), registered by
+`manifest.config.ts`.
 
 This doc records the exact test methodology and every root-caused fix, so the
 next person can reproduce results instead of guessing.
@@ -21,80 +21,52 @@ next person can reproduce results instead of guessing.
   `main.ts`. That is why typography for X is re-implemented inside
   `x-masonry.js` (it reads `chrome.storage.local` directly and injects a
   `<style id="fc-x-type">`, re-applying on `chrome.storage.onChanged`).
-- `x-masonry.js` only mounts on `/home` (`isHome()`). It toggles
-  `html.fc-home`, which gates all the home-only CSS in `x.css`.
-- The grid is an explicit **flex-column masonry** (append each card to the
-  shortest column). NOT CSS `column-count` (measured ~9× slower, reflows every
-  card per insert).
+- `x-masonry.js` only runs the grid on `/home` (`isHome()`). It toggles
+  `html.fc-home`, which gates the home-only CSS in `x.css`; `html.fc-multi` = 2+ columns.
+
+### The grid since 1.2.52: X's own cells, moved by CSS only
+- A card IS X's live `[data-testid="cellInnerDiv"]`. Nothing is cloned, moved in the
+  DOM, or clicked for the user, so every button, the ⋯ menu, video and links are X's own.
+- Script writes only `--fc-x/--fc-y/--fc-h` per cell and `--fc-w` on `<html>`; `x.css`
+  turns them into `transform`/`height`. Cards go to the shortest column.
+- X's virtualizer (measured live 2026-12-22) measures the cell WRAPPER, sums the heights
+  into each cell's `translateY`, and mounts about 2500px above and below the viewport.
+  So `--fc-h` = distance to the next cell's grid offset (`base`); the content overflows.
+- X measures a cell when it mounts, before our observers run. `presize()` therefore writes
+  style rules keyed by the `translateY` value for known unmounted cells.
+- X fills a remounted post over time (shorter, sometimes ~95px taller for a moment).
+  `HOLD` keeps the known height meanwhile (fill takes ~64ms; an expanded "Show more" post
+  really collapses, so do not hold for long); empty cells (`x:`) are not held.
+- Hidden ads (`data-xab-hidden`) keep a 1px wrapper with no content and
+  `pointer-events: none`, else the wrapper covers another card's buttons.
+- Use `viewWidth()` (clientWidth), not `innerWidth`: a too wide post grows `innerWidth`
+  on a phone and the grid would jump to the tablet columns.
+- No `:has()` in `x.css` (very slow here): `tagPosts/tagCell` set `data-fc-*` marks.
+- Limits: a post much taller than ~2500px can be unmounted by X while its end is still
+  visible. The logged-out site serves a new client without `cellInnerDiv`; if X moves an
+  account to it, the grid has nothing to work on.
 
 ---
 
-## 2. The test harness (no Playwright/Puppeteer needed)
+## 2. Tests (headless, real-time video in `artifacts/`)
 
-Three layers, cheapest first. Scripts live in `test/`.
-
-### 2a. jsdom logic test — `test/masonry-jsdom.test.js`
-Loads the real `public/x-masonry.js` into a mock `/home` DOM and asserts the
-logic paths (mount, harvest, click→reader, Back, typography). Fast, no browser.
-
-```bash
-npm i jsdom --no-save          # jsdom is not a project dep
-NODE_PATH=./node_modules node test/masonry-jsdom.test.js
-```
-Notes: the script stubs `chrome.storage`, captures the top-level `setInterval`
-so ticks are deterministic, and polyfills `requestAnimationFrame`. It proves the
-code executes correctly but NOT real rendering/routing.
-
-### 2b. Offline real-Chrome fixture — `test/x-fixture.html` + `test/fixture-server.js`
-A realistic X-shaped DOM (`cellInnerDiv`/`article`/`tweetText`/`tweetPhoto`) with
-a **mock SPA router** and the real `x.css`, served for any path so `/home` and
-`/status/ID` both load it. Drive it with headless Chrome over CDP (see 2c
-pattern) to screenshot the grid and reader without an X login. Good for layout,
-bad for X-specific routing (the mock router differs from X's).
-
-### 2c. Live x.com over CDP — `test/live-cdp-inject.js`, `test/live-nav-probe.js`
-**This is the one that matters.** It drives the user's logged-in Chrome. The
-whole CDP client is ~20 lines using Node 23's global `WebSocket` + `fetch` — no
-deps.
-
-Launch Chrome once (visible, so the user can log in), with the built extension
-and remote debugging:
-```bash
-CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-DIST=./dist
-"$CHROME" --remote-debugging-port=9222 \
-  --user-data-dir=/tmp/x-debug-profile \
-  --load-extension="$DIST" \
-  --disable-features=DisableLoadExtensionCommandLineSwitch \
-  "https://x.com/home"
-# → user logs into X in that window
-```
-Then drive it:
-```bash
-node test/live-cdp-inject.js     # screenshots grid + reader, prints DOM diagnostics
-```
-CDP essentials the drivers use:
-- `GET http://localhost:9222/json` → find the `page` target whose `url` matches x.com; connect its `webSocketDebuggerUrl`.
-- `Runtime.evaluate {expression, returnByValue:true}` → read/poke the page.
-- `Page.captureScreenshot {format:'png'}` → base64 PNG (write to file, then read it back to actually LOOK).
-- `Emulation.setDeviceMetricsOverride {width,height}` → force a viewport (used 1680×1000).
-
-> **Chrome 149 caveat:** `--load-extension` no longer registers the declared
-> content scripts in a throwaway CLI profile, so the *extension* didn't inject in
-> the debug window. To test the exact code anyway, the driver **injects
-> `public/x-masonry.js` + `x.css` straight into the live page** via
-> `Runtime.evaluate` (main world; `chrome.storage` is absent there so typography
-> falls back to defaults through the script's try/catch). Same source that ships.
-
-**Always screenshot AND read the PNG.** DOM diagnostics can say "cards:8" while
-the layout is visually broken. Every fix below was confirmed by eyeballing the
-screenshot, not just the JSON.
+- `node test/run-adblock.mjs`: ad hiding.
+- `node test/run-masonry-mobile.mjs`, `node test/run-masonry-devices.mjs`: the built
+  userscript on `test/x-fixture.html`, a stand-in for X's virtualizer (shared code in
+  `test/grid-harness.mjs`). Real mouse/tap on the button the user sees; asserts
+  `isTrusted`, one hit, the right post, the menu beside ⋯, no overlap/hole/jump.
+  `USERSCRIPT=<file>` runs another build: the clone grid of 1.2.51 fails all 8 cases.
+- `node test/live-x.mjs`, `node test/live-mobile-ptr.mjs`: real x.com, READ-ONLY, need a
+  logged-in profile `~/.cache/tucm-x-profile` (missing on this machine since 2026-12).
+- Live measuring in the owner's browser: a tab of your own that stays visible (a hidden
+  tab gets no animation frames), scroll and read only.
 
 ---
 
 ## 3. Bugs found & fixed (root cause → fix → how verified)
 
-Ordered by when found. Each was verified on **live x.com** unless noted.
+Rows 4–21 that speak of clones, harvest, reader or forwarded clicks describe the clone grid
+removed in 1.2.52; kept as history. Ordered by when found. Each was verified on **live x.com** unless noted.
 
 | # | Symptom | Root cause (measured) | Fix | Ver |
 |---|---------|----------------------|-----|-----|
@@ -144,24 +116,19 @@ Ordered by when found. Each was verified on **live x.com** unless noted.
 - **Font-family on X** depends on X's CSP allowing the Google Fonts `<link>`. If
   blocked, it silently falls back to the system font. Size/weight/line-height are
   pure CSS and always work.
-- **Chrome 149 `--load-extension`** doesn't register content scripts in a CLI
-  debug profile — test via injection (§2c) or a normally-installed extension.
 - Column count scales with viewport minus nav (~275px): 2 cols @1680, 3–4 on
   wider screens.
 
 ---
 
-## 5. How to verify a change end-to-end (checklist)
+## 5. How to verify a change
 
-1. `node --check public/x-masonry.js` (it's copied un-typechecked by vite — a JS
-   syntax error would otherwise ship silently).
-2. `node test/masonry-jsdom.test.js` (logic).
-3. Launch debug Chrome (§2c), `node test/live-cdp-inject.js`, then **read**
-   `*-01-grid.png` / `*-02-reader.png` / `*-03-back.png`.
-4. `npm run build`; confirm the fix is in `dist/assets/x-masonry.js-*.js`.
-5. Bump `package.json` version (manifest reads it), commit, push.
-6. Reload the extension in real Chrome (`chrome://extensions` → ⟳).
+`node --check public/x-masonry.js`, both builds, the three fixture suites, then live
+(section 2). Ship steps: `CLAUDE.md`.
 
+| # | Symptom | Root cause (measured) | Fix | Ver |
+|---|---------|----------------------|-----|-----|
 | 19 | Mobile: too much padding; tablet stuck at 1 column; ⋯ / right-click / long-press menu and "Not interested" feedback lost in grid; no way back to plain X; full-height was a toggle | `colCount()` hard-coded (<800px → 1 col); `moveMenuNear` moved X's mobile bottom sheet; feedback notice replaces the LIVE cell (no article/time) so no re-clone; `stripPromotedCells` deleted any article without `<time>` | ported from the x-adblock-edge userscript fork: per-bucket column prefs `xColsMobile/xColsTablet/xColsDesktop` (popup "X grid columns"); full height always, no cap; `#fc-gridtoggle` (`xGridOff`, tick never re-mounts while off); `forwardToLive` shared by click + `contextmenu` (not on tweetText / Shift); no menu move <600px; menuitem click → MutationObserver re-clones the live cell (400ms settle, 10s); ad strip needs `User-Name` + no `<time>`; mobile padding 0 / gap 4px. Verified only on the Playwright fixture (x-adblock-edge `test/run-masonry-*.mjs`), NOT on live x.com. `test/masonry-jsdom.test.js` already failed at HEAD (ESM `require`, then `firstCard` undefined) | 1.2.37 |
 | 20 | Ads ("Quảng cáo") still shown on normal X pages (owner's desktop screenshot, status page replies) | PROVEN: the owner ran 1.2.19 (`03098d0`), which had NO ad filter at all — `stripPromotedCells` first shipped in 1.2.35 (`7195967`). Real ad DOM (captured read-only 2026-11-11, `test/fixtures/live-ad-cell.html`): label "Quảng cáo" is a leaf `SPAN` OUTSIDE `User-Name`, cell has NO `<time>`, sits under `placementTracking`. (Earlier guesses "label inside User-Name" / "ad keeps a `<time>`" were WRONG.) | ONE shared `public/x-adblock.js` (document_start, both targets, unchanged): own-text label match (EN/VI) + no-`<time>` signal; MutationObserver + 1 s sweep; hides `.fc-card`/`cellInnerDiv`/`article` via `data-xab-hidden` + `data-xab-reason`. Repo renamed FontChanger → **tucm-reader**; userscript build moved here. Verified LIVE with the real `dist` extension: `node test/live-x.mjs` hid the Explee ad from the screenshot + 2 more, 0 visible labels | 1.2.38 |
 | 21 | Quote with condensed media broken in the phone grid (tall empty left column, squeezed text); font list lacked Bookerly; font change "does nothing" on Android | Measured live (2 mobile cols, card 204px): X renders the quote media as a row `[testCondensedMedia thumb \| text]` sized for its ~550px column → thumb column 40px stretched full height, text indented 59px, 115px wide. Bookerly is Amazon-only (Google Fonts returns nothing). Android font bug NOT reproduced (works on fixture; no device attached) | `x.css`: `.fc-card { container-type: inline-size }` + `@container (max-width:319px)` stacks that row (live after: thumb 186px on top, text 13px indent, 162px wide; desktop 490px card keeps X's row, thumb 88px). Fonts: `Literata` + `Bookerly` (stack `'Bookerly','Literata'`, loads Literata, has Vietnamese) in panel, popup, x-masonry, main.ts. Userscript Aa panel shows the real font load result (`#xab-font-status`) as phone evidence. Live test: `node test/live-x.mjs` (read-only, logged-in profile `X_PROFILE`, default `~/.cache/tucm-x-profile`) | 1.2.39 |
+| 22 | Post buttons and ⋯ in the grid laggy, heavy, not like X | cards were `cloneNode` copies; a click scrolled the hidden timeline to the live post, waited up to 3.2s, then `el.click()` (`isTrusted: false`) | grid on X's own cells (section 1); clone, harvest, click forwarding, thread reader and syndication video removed | 1.2.52 |

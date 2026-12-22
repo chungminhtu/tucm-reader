@@ -1,19 +1,20 @@
 // READ-ONLY live test on real x.com (phone viewport + touch) with the built extension (dist/).
 // Checks: reload button, button bar at the bottom, gray quoted posts, no pull-to-refresh
 // (a touch pull at the top must NOT fire X's HomeTimeline request), finger scroll still works,
-// and the grid overlay has overscroll-behavior:none. Never clicks X controls or posts.
+// and the same holds with the grid on. Never clicks X controls or posts.
 // Usage: npm run build && node test/live-mobile-ptr.mjs   (video: artifacts/videos-live/)
 import { chromium } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwright/index.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromePath } from './grid-harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'artifacts/videos-live');
 fs.mkdirSync(out, { recursive: true });
 const PROFILE = process.env.X_PROFILE || path.join(os.homedir(), '.cache/tucm-x-profile');
-const CFT = process.env.XAB_CHROME || path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1252/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+const CFT = chromePath();
 const DIST = path.join(root, 'dist');
 const VW = { width: 412, height: 860 };
 
@@ -39,7 +40,7 @@ async function drag(y0, y1) {
   await page.waitForTimeout(400);
 }
 const toggleGrid = async (on) => {
-  const isOn = await page.evaluate(() => !!document.getElementById('fc-grid'));
+  const isOn = await page.evaluate(() => !!document.querySelector('[data-fc-host]'));
   if (isOn !== on) { await page.click('#fc-gridtoggle'); await page.waitForTimeout(2500); }
 };
 const res = {};
@@ -88,21 +89,21 @@ await page.waitForTimeout(5000);
 res.pullAtTopTimelineRequests = tl;
 res.barGapScrolled = await page.evaluate(() => Math.round(innerHeight - document.getElementById('fc-fabbar').getBoundingClientRect().bottom));
 
-// 2) Grid on: overlay must not chain overscroll to the page.
+// 2) Grid on: same page scroll, still no pull-to-refresh.
 await toggleGrid(true);
-await page.waitForSelector('#fc-grid .fc-card', { timeout: 40000 }).catch(() => {});
+await page.waitForSelector('[data-fc-host] article', { timeout: 40000 }).catch(() => {});
 await page.waitForTimeout(4000);
 await page.evaluate(() => { window.__mark = 1; });
 for (let i = 0; i < 3; i++) await drag(700, 200);
-const ovDown = await page.evaluate(() => document.getElementById('fc-masonry').scrollTop);
+const ovDown = await page.evaluate(() => scrollY);
 await drag(200, 600);
 res.grid = await page.evaluate((ovDown) => {
-  const o = document.getElementById('fc-masonry');
-  return o ? { overscroll: getComputedStyle(o).overscrollBehaviorY, reload: getComputedStyle(document.getElementById('fc-reload')).display,
-    ovDown, ovAfterFingerUp: o.scrollTop, noReload: window.__mark === 1 } : null;
+  if (!document.querySelector('[data-fc-host]')) return null;
+  return { overscroll: getComputedStyle(document.documentElement).overscrollBehaviorY, reload: getComputedStyle(document.getElementById('fc-reload')).display,
+    ovDown, ovAfterFingerUp: scrollY, noReload: window.__mark === 1 };
 }, ovDown);
 await drag(200, 800); await drag(200, 800); await page.waitForTimeout(1500);
-res.grid.noReloadAfterTopPull = await page.evaluate(() => window.__mark === 1);
+if (res.grid) res.grid.noReloadAfterTopPull = await page.evaluate(() => window.__mark === 1);
 await page.screenshot({ path: path.join(out, 'ptr-2-grid.png') });
 
 const v = page.video();

@@ -1,217 +1,139 @@
-// Thử masonry trên nhiều thiết bị / hành vi: cột tablet-desktop, tắt lưới, menu chuột phải, ô feedback.
-import { chromium, devices } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwright/index.mjs';
-import fs from 'node:fs';
-import os from 'node:os';
+// Grid on tablet and desktop: columns made of X's own live cells, real mouse clicks,
+// scroll stability, menu, rows, grid off, back from a post.
+// USERSCRIPT=<file> runs another build (the clone-based 1.2.51 fails here).
+import { devices } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwright/index.mjs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { launch, look, open, root } from './grid-harness.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'artifacts/videos-devices');
-fs.mkdirSync(out, { recursive: true });
-const fixturePath = path.join(__dirname, 'x-fixture.html');
-const raw = fs.readFileSync(fixturePath, 'utf8');
-const script = fs.readFileSync(path.join(root, 'userscript/dist/x-masonry.user.js'), 'utf8');
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://*.twimg.com; " +
-  "style-src-elem 'self' 'unsafe-inline' https://*.twimg.com; font-src 'self' https://*.twimg.com data:; " +
-  "connect-src 'self' https://api.x.com https://*.twimg.com https://*.x.com; img-src 'self' data: blob: https://*.twimg.com";
-const UA = 'Mozilla/5.0 (Android 14; Mobile; rv:130.0) Gecko/130.0 Firefox/130.0';
-const chromePath = process.env.XAB_CHROME || path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1252/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+const browser = await launch();
+const result = {}, videos = {};
+const desktop = { viewport: { width: 1440, height: 900 } };
+const good = (s, cols) => s.on && s.cols === cols && s.lefts === cols && s.overlaps === 0 && s.gap <= 24 && s.miss === 0 && s.hit > 0 && s.ads === 0 && s.clones === 0;
 
-function prepHtml({ stripHeader }) {
-  let html = raw
-    .replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">')
-    .replace(/<script src="\/x-masonry\.test\.js"><\/script>/, '')
-    .replace(/<link rel="stylesheet" href="\/x\.css">/, '');
-  if (stripHeader) html = html.replace(/<header role="banner">[\s\S]*?<\/header>/, '');
-  return html;
+async function run(name, device, fn) {
+  const t = await open(browser, out, device);
+  try { result[name] = await fn(t.page); } catch (e) { result[name] = { pass: false, error: String(e.message).split('\n')[0] }; }
+  if (t.errors.length) { result[name].errors = t.errors; result[name].pass = false; }
+  videos[name] = await t.close();
 }
 
-async function makeContext(browser, opts, html, extraInits = []) {
-  const ctx = await browser.newContext({ ...opts, recordVideo: { dir: out, size: opts.viewport || { width: 1280, height: 720 } } });
-  await ctx.exposeBinding('__gmFetch', async (_s, url, type) => {
-    const u = new URL(url);
-    if (!['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.syndication.twimg.com'].includes(u.hostname)) throw new Error('host không được phép: ' + u.hostname);
-    const r = await fetch(url, { headers: { 'User-Agent': UA } });
-    const buf = Buffer.from(await r.arrayBuffer());
-    return { status: r.status, text: type === 'text' ? buf.toString('utf8') : null, b64: type === 'text' ? null : buf.toString('base64') };
-  });
-  await ctx.addInitScript(() => {
-    window.GM_xmlhttpRequest = (d) => {
-      window.__gmFetch(d.url, d.responseType).then((r) => {
-        let resp = r.text;
-        if (r.b64 != null) { const bin = atob(r.b64); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); resp = a.buffer; }
-        d.onload({ status: r.status, response: resp });
-      }).catch(() => d.onerror && d.onerror());
-    };
-  });
-  for (const fn of extraInits) await ctx.addInitScript(fn);
-  await ctx.addInitScript(script);
-  await ctx.route('https://x.com/**', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': CSP }, body: html }));
-  return ctx;
-}
+await run('ipadPortrait', devices['iPad Mini'], async (page) => {
+  const def = await look(page);
+  await page.tap('#xab-fab'); await page.selectOption('#xab-cols-tablet', '3'); await page.waitForTimeout(800);
+  await page.tap('#xab-fab'); await page.waitForTimeout(300);
+  const after = await look(page);
+  return { def, after, pass: good(def, 2) && good(after, 3) };
+});
 
-async function waitGrid(page) {
-  await page.goto('https://x.com/home');
-  await page.waitForSelector('#fc-grid .fc-card', { timeout: 20000 }).catch(() => {});
-  await page.waitForTimeout(1000);
-}
+await run('ipadLandscape', devices['iPad Mini landscape'], async (page) => { const def = await look(page); return { def, pass: good(def, 2) }; });
 
-const browser = await chromium.launch({ headless: true, executablePath: chromePath });
-const result = {};
-const videos = {};
-let ok = true;
-
-// a) iPad Mini portrait
-{
-  const ctx = await makeContext(browser, devices['iPad Mini'], prepHtml({ stripHeader: false }));
-  const page = await ctx.newPage();
-  await waitGrid(page);
-  const defCols = await page.evaluate(() => document.querySelectorAll('#fc-grid .fc-col').length);
-  await page.tap('#xab-fab').catch(() => page.click('#xab-fab'));
-  await page.selectOption('#xab-cols-tablet', '3');
-  await page.waitForFunction(() => document.querySelectorAll('#fc-grid .fc-col').length === 3, null, { timeout: 5000 }).catch(() => {});
-  const after = await page.evaluate(() => document.querySelectorAll('#fc-grid .fc-col').length);
-  result.ipadPortrait = { defCols, afterCols: after, pass: defCols === 2 && after === 3 };
-  ok = ok && result.ipadPortrait.pass;
-  const vA = page.video(); await ctx.close(); videos.ipadPortrait = await vA.path();
-}
-
-// b) iPad Mini landscape
-{
-  const ctx = await makeContext(browser, devices['iPad Mini landscape'], prepHtml({ stripHeader: false }));
-  const page = await ctx.newPage();
-  await waitGrid(page);
-  const defCols = await page.evaluate(() => document.querySelectorAll('#fc-grid .fc-col').length);
-  result.ipadLandscape = { defCols, pass: defCols === 2 };
-  ok = ok && result.ipadLandscape.pass;
-  const vB = page.video(); await ctx.close(); videos.ipadLandscape = await vB.path();
-}
-
-// c) Desktop 1440x900 — giữ header
-{
-  const ctx = await makeContext(browser, { viewport: { width: 1440, height: 900 } }, prepHtml({ stripHeader: false }));
-  const page = await ctx.newPage();
-  await waitGrid(page);
-  const cols = await page.evaluate(() => document.querySelectorAll('#fc-grid .fc-col').length);
-  result.desktopAuto = { cols, pass: cols >= 2 };
-  ok = ok && result.desktopAuto.pass;
-  const vC = page.video(); await ctx.close(); videos.desktopAuto = await vC.path();
-}
-
-// d) Grid off (Pixel 7)
-{
-  const ctx = await makeContext(browser, devices['Pixel 7'], prepHtml({ stripHeader: true }));
-  const page = await ctx.newPage();
-  await waitGrid(page);
-  await page.click('#fc-gridtoggle');
-  await page.waitForTimeout(500);
-  const gone1 = await page.evaluate(() => !document.getElementById('fc-masonry'));
-  await page.waitForTimeout(3500);
-  const stillGone = await page.evaluate(() => !document.getElementById('fc-masonry'));
-  await page.reload();
-  await page.waitForTimeout(3500);
-  const goneAfterReload = await page.evaluate(() => !document.getElementById('fc-masonry'));
-  // Trang giả lập rộng hơn viewport khi tắt lưới (535 > 412) nên toạ độ click của Playwright lệch; elementFromPoint vẫn trúng nút.
-  await page.locator('#fc-gridtoggle').dispatchEvent('click');
-  await page.waitForSelector('#fc-grid .fc-card', { timeout: 10000 }).catch(() => {});
-  const back = await page.evaluate(() => !!document.querySelector('#fc-grid .fc-card'));
-  result.gridOff = { gone1, stillGone, goneAfterReload, back, pass: gone1 && stillGone && goneAfterReload && back };
-  ok = ok && result.gridOff.pass;
-  const vD = page.video(); await ctx.close(); videos.gridOff = await vD.path();
-}
-
-// e) Context menu (desktop 1440) — fixture không có caret/#layers: inject
-{
-  const caretInit = () => {
-    document.addEventListener('DOMContentLoaded', () => {
-      document.querySelectorAll('[data-testid="cellInnerDiv"] article').forEach((art) => {
-        if (art.querySelector('[data-testid="caret"]')) return;
-        const btn = document.createElement('button');
-        btn.setAttribute('data-testid', 'caret');
-        btn.type = 'button';
-        btn.textContent = '⋯';
-        btn.addEventListener('click', () => {
-          let layers = document.getElementById('layers');
-          if (!layers) { layers = document.createElement('div'); layers.id = 'layers'; document.body.appendChild(layers); }
-          layers.innerHTML = '<div role="menu"><div role="menuitem">Not interested</div></div>';
-          // Giống X: bấm "Not interested" thay bài trong ô thật bằng thông báo + nút Undo; Undo trả bài lại.
-          const cell = art.closest('[data-testid="cellInnerDiv"]');
-          layers.querySelector('[role="menuitem"]').addEventListener('click', () => {
-            layers.innerHTML = '';
-            const saved = art;
-            const fb = document.createElement('div');
-            fb.innerHTML = '<span>This post won\'t show up</span><button type="button">Undo</button>';
-            fb.querySelector('button').addEventListener('click', () => { fb.replaceWith(saved); });
-            saved.replaceWith(fb);
-          });
-        });
-        art.appendChild(btn);
-      });
-    });
+// Every button, by real mouse, at the top, after scrolling, after cells were recycled.
+await run('trustedClicks', desktop, async (page) => {
+  const clicks = [];
+  const clickAll = async (where) => {
+    for (const act of ['reply', 'retweet', 'like', 'grok', 'bookmark', 'share', 'caret']) {
+      const b = await page.evaluate((act) => {
+        const bar = document.getElementById('fc-fabbar').getBoundingClientRect();
+        for (const e of document.querySelectorAll('[data-act="' + act + '"]')) {
+          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          // The button the user sees, whatever layer it is in (a clone has no __it).
+          if (r.width && y > 60 && y < bar.top - 60 && x > 300 && document.elementFromPoint(x, y) === e) return { x, y, bottom: r.bottom, right: r.right, id: (e.closest('[data-testid="cellInnerDiv"]')?.__it || {}).id };
+        }
+        return null;
+      }, act);
+      if (!b) { clicks.push({ where, act, ok: false, why: 'no button' }); continue; }
+      await page.evaluate(() => { window.__hits.length = 0; document.getElementById('layers').replaceChildren(); });
+      await page.mouse.click(b.x, b.y);
+      await page.waitForTimeout(60);
+      const r = await page.evaluate(() => { const m = document.querySelector('#layers [role="menu"]'), q = m && m.getBoundingClientRect(); return { hits: [...window.__hits], menu: q && { top: q.top, right: q.right } }; });
+      let ok = r.hits.length === 1 && r.hits[0].act === act && r.hits[0].id === b.id && r.hits[0].trusted && r.hits[0].wait < 50;
+      if (act === 'caret') ok = ok && !!r.menu && Math.abs(r.menu.top - b.bottom) < 3 && Math.abs(r.menu.right - b.right) < 3;
+      clicks.push({ where, act, ok, ...(ok ? { ms: Math.round(r.hits[0].wait * 10) / 10 } : { got: r, want: b }) });
+    }
+    await page.evaluate(() => document.getElementById('layers').replaceChildren());
   };
-  const ctx = await makeContext(browser, { viewport: { width: 1440, height: 900 } }, prepHtml({ stripHeader: false }), [caretInit]);
-  const page = await ctx.newPage();
-  await waitGrid(page);
+  const scroll = async (px, n) => { for (let i = 0; i < n; i++) { await page.mouse.wheel(0, px); await page.waitForTimeout(60); } await page.waitForTimeout(500); };
+  await page.mouse.move(700, 400);
+  await clickAll('top'); await scroll(450, 10); await clickAll('middle'); await scroll(450, 16); await clickAll('down'); await scroll(-450, 30); await clickAll('back at top');
+  const bad = clicks.filter((c) => !c.ok);
+  return { clicks: clicks.length, slowestMs: Math.max(...clicks.map((c) => c.ms || 0)), bad: bad.slice(0, 5), pass: bad.length === 0 };
+});
+
+// 12 screens down and up: no overlap, no hole, no card that moves by itself.
+await run('scroll', desktop, async (page) => {
   await page.evaluate(() => {
-    window.__xabTextCtx = null;
-    window.addEventListener('contextmenu', (e) => {
-      setTimeout(() => { window.__xabTextCtx = !!e.defaultPrevented; }, 0);
-    }, true);
+    window.__jumps = []; let prev = new Map(), ps = scrollY;
+    (function f() {
+      const now = new Map(), s = scrollY;
+      document.querySelectorAll('[data-fc-host] > *').forEach((c) => {
+        const b = c.firstElementChild; if (!b) return; const r = b.getBoundingClientRect(); if (r.height < 2 || r.bottom < 0 || r.top > innerHeight) return;
+        now.set(c, [r.left, r.top]); const p = prev.get(c);
+        if (p && (Math.abs(r.left - p[0]) > 2 || Math.abs(r.top - p[1] + s - ps) > 2)) window.__jumps.push([c.__it.id, Math.round(r.left - p[0]), Math.round(r.top - p[1] + s - ps)]);
+      });
+      prev = now; ps = s; requestAnimationFrame(f);
+    })();
   });
-  const avatar = page.locator('#fc-grid .fc-card [data-testid="Tweet-User-Avatar"]').first();
-  await avatar.click({ button: 'right' });
-  await page.waitForSelector('#layers [role="menu"]', { timeout: 5000 }).catch(() => {});
-  const menuOk = await page.evaluate(() => !!document.querySelector('#layers [role="menu"]'));
-  await page.locator('#fc-grid .fc-card [data-testid="tweetText"]').first().click({ button: 'right' });
-  await page.waitForTimeout(100);
-  const textNotPrevented = await page.evaluate(() => window.__xabTextCtx === false);
-  // Luồng "Không quan tâm": bấm mục menu -> card hiện thông báo; bấm Undo trong card -> card hiện lại bài.
-  const cardsBefore = await page.evaluate(() => document.querySelectorAll('#fc-grid .fc-card').length);
-  const fid = await page.evaluate(() => document.querySelector('#fc-grid .fc-card').getAttribute('data-fc-id'));
-  // #layers của trang giả lập nằm dưới overlay (X thật đặt overlay trong #layers), nên bấm bằng dispatchEvent.
-  await page.locator('#layers [role="menuitem"]').dispatchEvent('click');
-  const cardSel = '#fc-grid .fc-card[data-fc-id="' + fid + '"]';
-  await page.waitForFunction((sel) => /won't show up/.test((document.querySelector(sel) || {}).textContent || ''), cardSel, { timeout: 3000 }).catch(() => {});
-  const feedbackShown = await page.evaluate((sel) => /won't show up/.test(document.querySelector(sel).textContent), cardSel);
-  await page.waitForTimeout(800);
-  await page.locator(cardSel + ' button', { hasText: 'Undo' }).click();
-  await page.waitForFunction((sel) => { const c = document.querySelector(sel); return c && c.querySelector('[data-testid="tweetText"]'); }, cardSel, { timeout: 6000 }).catch(() => {});
-  const undoRestored = await page.evaluate((sel) => !!document.querySelector(sel + ' [data-testid="tweetText"]') && !/won't show up/.test(document.querySelector(sel).textContent), cardSel);
-  const cardsAfter = await page.evaluate(() => document.querySelectorAll('#fc-grid .fc-card').length);
-  await page.waitForTimeout(1000);
-  result.contextMenu = { menuOk, textNotPrevented, feedbackShown, undoRestored, cardsBefore, cardsAfter,
-    pass: menuOk && textNotPrevented && feedbackShown && undoRestored && cardsBefore === cardsAfter };
-  ok = ok && result.contextMenu.pass;
-  const vE = page.video(); await ctx.close(); videos.contextMenu = await vE.path();
-}
+  const bad = []; let steps = 0, first = null;
+  const at = new Map();
+  await page.mouse.move(700, 400);
+  for (const dir of [1, -1]) for (let i = 0; i < 24; i++) {
+    await page.mouse.wheel(0, 450 * dir); await page.waitForTimeout(150);
+    const s = await look(page); steps++; if (!first) first = s;
+    if (!good(s, 2)) bad.push([dir * (i + 1), s]);
+    const y = await page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article') && !c.hasAttribute('data-xab-hidden')).map((c) => [c.__it.id, Math.round(c.firstElementChild.getBoundingClientRect().top + scrollY), Math.round(c.firstElementChild.getBoundingClientRect().left)]));
+    if (dir === 1 && i === 23) at.set('down', y);
+    if (dir === 1) y.forEach(([id, t, l]) => at.set(id, [t, l]));
+    else y.forEach(([id, t, l]) => { const o = at.get(id); if (o && i > 12 && (Math.abs(o[0] - t) > 2 || o[1] !== l)) bad.push(['moved', id, o, [t, l]]); });
+  }
+  const jumps = await page.evaluate(() => window.__jumps);
+  return { steps, first, jumps: jumps.length, jumpSample: jumps.slice(0, 5), bad: bad.slice(0, 4), pass: bad.length === 0 && jumps.length === 0 };
+});
 
-// f) Feedback cell survives ad filter
-{
-  const feedbackInit = () => {
-    document.addEventListener('DOMContentLoaded', () => {
-      const pc = document.getElementById('pc') || document.querySelector('[data-testid="primaryColumn"]');
-      if (!pc) return;
-      const cell = document.createElement('div');
-      cell.setAttribute('data-testid', 'cellInnerDiv');
-      cell.id = 'xab-feedback-cell';
-      cell.innerHTML = '<div>This post won\'t show up</div>';
-      pc.appendChild(cell);
-    });
-  };
-  const ctx = await makeContext(browser, devices['Pixel 7'], prepHtml({ stripHeader: true }), [feedbackInit]);
-  const page = await ctx.newPage();
-  await page.goto('https://x.com/home');
-  await page.waitForTimeout(2000);
-  const alive = await page.evaluate(() => !!document.getElementById('xab-feedback-cell') ||
-    [...document.querySelectorAll('[data-testid="cellInnerDiv"]')].some((c) => /This post won't show up/.test(c.textContent)));
-  result.feedback = { alive, pass: alive };
-  ok = ok && result.feedback.pass;
-  const vF = page.video(); await ctx.close(); videos.feedback = await vF.path();
-}
+// X's own menu item replaces the post in its live cell; Undo brings it back.
+await run('notInterested', desktop, async (page) => {
+  const id = await page.evaluate(() => document.querySelector('[data-testid="caret"]').closest('[data-testid="cellInnerDiv"]').__it.id);
+  await page.click('[data-testid="caret"] >> nth=0'); await page.click('#layers [role="menuitem"]'); await page.waitForTimeout(300);
+  const text = () => page.evaluate((id) => [...document.querySelectorAll('[data-testid="cellInnerDiv"]')].find((c) => c.__it.id === id).textContent, id);
+  const gone = /won't show up/.test(await text()); const s = await look(page);
+  await page.click('text=Undo'); await page.waitForTimeout(400);
+  const back = /Tiếng Việt/.test(await text()); const s2 = await look(page);
+  return { gone, back, pass: gone && back && good(s, 2) && good(s2, 2) };
+});
+
+await run('rows', desktop, async (page) => {
+  await page.click('#fc-layout'); await page.waitForTimeout(600);
+  const tops = await page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article') && c.offsetParent).slice(0, 6).map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
+  const s = await look(page);
+  return { tops, s, pass: tops[0] === tops[1] && tops[2] === tops[3] && tops[4] === tops[5] && tops[2] > tops[0] && s.overlaps === 0 && s.miss === 0 };
+});
+
+// Open a post by its own link and come back: same place, same columns.
+await run('backFromPost', desktop, async (page) => {
+  await page.mouse.move(700, 400);
+  for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 450); await page.waitForTimeout(80); }
+  await page.waitForTimeout(400);
+  const pos = () => page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article')).map((c) => { const r = c.firstElementChild.getBoundingClientRect(); return [c.__it.id, Math.round(r.left), Math.round(r.top)]; }).filter((x) => x[2] > 0 && x[2] < innerHeight));
+  const a = await pos();
+  const link = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-fc-host] article a[href]')].find((x) => { const y = x.getBoundingClientRect().top; return y > 100 && y < 600; }); const r = e.getBoundingClientRect(); return { x: r.left + 5, y: r.top + 5 }; });
+  await page.mouse.click(link.x, link.y); await page.waitForTimeout(500);
+  const thread = await page.evaluate(() => ({ open: !!document.getElementById('thread'), plain: !/fc-home|fc-multi/.test(document.documentElement.className) }));
+  await page.goBack(); await page.waitForTimeout(1200);
+  const b = await pos();
+  return { thread, a: a.slice(0, 4), b: b.slice(0, 4), pass: thread.open && thread.plain && a.length > 2 && JSON.stringify(a) === JSON.stringify(b) };
+});
+
+await run('gridOff', desktop, async (page) => {
+  await page.click('#fc-gridtoggle'); await page.waitForTimeout(600);
+  const off = () => page.evaluate(() => ({ host: !!document.querySelector('[data-fc-host]'), w: document.querySelector('[data-testid="cellInnerDiv"]').offsetWidth, vars: document.querySelectorAll('[style*="--fc-y"]').length, side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth }));
+  const a = await off(); await page.reload(); await page.waitForTimeout(2000); const b = await off();
+  await page.click('#fc-gridtoggle'); await page.waitForTimeout(800); const on = await look(page);
+  const plain = (s) => !s.host && s.w === 600 && s.vars === 0 && s.side === 350;
+  return { a, b, pass: plain(a) && plain(b) && good(on, 2) };
+});
 
 await browser.close();
-console.log(JSON.stringify({ result, videos }, null, 1));
-console.log('Videos:', videos);
-console.log(ok ? 'PASS' : 'FAIL');
+console.log(JSON.stringify(result, null, 1)); console.log('Videos:', videos);
+const ok = Object.values(result).every((r) => r.pass);
+console.log(Object.entries(result).map(([k, r]) => (r.pass ? 'ok   ' : 'FAIL ') + k).join('\n')); console.log(ok ? 'PASS' : 'FAIL');
 process.exit(ok ? 0 : 1);

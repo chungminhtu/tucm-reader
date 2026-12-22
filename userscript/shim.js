@@ -84,13 +84,6 @@ const chrome = (() => {
     if (!ok) throw new Error('font faces failed to load');
     return ok;
   }
-  // FC_TWEET_JSON: public syndication JSON for in-card video (same URL/token as background.ts).
-  async function tweetJson(id) {
-    if (!/^\d+$/.test(id)) throw new Error('bad id');
-    const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
-    return JSON.parse(await gm('https://cdn.syndication.twimg.com/tweet-result?id=' + id + '&token=' + token + '&lang=en', 'text'));
-  }
-
   const listeners = [];
   const api = {
     storage: {
@@ -120,7 +113,6 @@ const chrome = (() => {
         // The CSS sent back is only a comment: the faces are already in document.fonts, and data: rules
         // would only be blocked by CSP.
         if (msg && msg.type === 'FETCH_FONT_CSS') fontCss(msg.fontUrl).then(registerFaces).then((n) => { fontStatus({ url: msg.fontUrl, ok: true, size: n }); done({ success: true, css: '/* ' + n + ' font faces via FontFace API */' }); }, (e) => { fontStatus({ url: msg.fontUrl, ok: false, error: String(e.message) }); done({ success: false, error: String(e.message) }); });
-        else if (msg && msg.type === 'FC_TWEET_JSON') tweetJson(String(msg.id)).then((tweet) => done({ success: true, tweet }), (e) => done({ success: false, error: String(e.message) }));
         else done({ success: false, error: 'unknown message' });
       },
     },

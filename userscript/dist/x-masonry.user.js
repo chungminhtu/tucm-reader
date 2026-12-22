@@ -2,8 +2,8 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1125.1053
-// @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts + syndication.twimg.com only.
+// @version      2026.1222.2308
+// @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
 // @run-at       document-start
@@ -13,7 +13,6 @@
 // @grant        GM_registerMenuCommand
 // @connect      fonts.googleapis.com
 // @connect      fonts.gstatic.com
-// @connect      cdn.syndication.twimg.com
 // @noframes
 // @downloadURL  http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
 // @updateURL    http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
@@ -317,13 +316,6 @@ const chrome = (() => {
     if (!ok) throw new Error('font faces failed to load');
     return ok;
   }
-  // FC_TWEET_JSON: public syndication JSON for in-card video (same URL/token as background.ts).
-  async function tweetJson(id) {
-    if (!/^\d+$/.test(id)) throw new Error('bad id');
-    const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
-    return JSON.parse(await gm('https://cdn.syndication.twimg.com/tweet-result?id=' + id + '&token=' + token + '&lang=en', 'text'));
-  }
-
   const listeners = [];
   const api = {
     storage: {
@@ -353,7 +345,6 @@ const chrome = (() => {
         // The CSS sent back is only a comment: the faces are already in document.fonts, and data: rules
         // would only be blocked by CSP.
         if (msg && msg.type === 'FETCH_FONT_CSS') fontCss(msg.fontUrl).then(registerFaces).then((n) => { fontStatus({ url: msg.fontUrl, ok: true, size: n }); done({ success: true, css: '/* ' + n + ' font faces via FontFace API */' }); }, (e) => { fontStatus({ url: msg.fontUrl, ok: false, error: String(e.message) }); done({ success: false, error: String(e.message) }); });
-        else if (msg && msg.type === 'FC_TWEET_JSON') tweetJson(String(msg.id)).then((tweet) => done({ success: true, tweet }), (e) => done({ success: false, error: String(e.message) }));
         else done({ success: false, error: 'unknown message' });
       },
     },
@@ -361,52 +352,45 @@ const chrome = (() => {
   return api;
 })();
 
-  const XCSS = "/* X (Twitter) full-width masonry reader \u2014 static CSS (bypasses X CSP).\n   Pairs with public/x-masonry.js (the masonry overlay + native thread reader).\n\n   html.fc-home is toggled by the masonry script whenever the grid is mounted\n   (i.e. on /home, and it STAYS on while the thread reader is open). It hides the\n   left nav and BOTH sidebars for a full-width layout. On any other route with the\n   grid unmounted the class is absent, so X's native layout is left untouched. */\n\n/* Keep X's LEFT nav (header[role=\"banner\"]) visible so the user can navigate;\n   hide only the RIGHT sidebar (trends / who-to-follow). Applies to the grid and\n   to the thread reader (the class stays on while reading). */\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  overflow-x: hidden !important;\n}\nhtml.fc-home {\n  overflow-x: hidden !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the far-left edge so\n   there is no empty gutter to its left; the grid then offsets by the rail width. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\n/* Reader: with the sidebars gone the native primary column would pin to the left,\n   so center it and give it a comfortable reading width. */\nhtml.fc-home [data-testid=\"primaryColumn\"] {\n  width: 100% !important;\n  max-width: 800px !important;\n  margin: 0 auto !important;\n}\n\n/* Floating close button, shown only while the lightbox reader is open. Sits\n   above the modal (z-index) so it's always clickable. */\n#fc-back {\n  display: none;\n  position: fixed;\n  top: 16px;\n  right: 16px;\n  z-index: 100002;\n  padding: 8px 14px;\n  font: 600 14px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 9999px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);\n}\n#fc-back:hover {\n  background: #1a8cd8;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#xab-fab { order: 3; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Rows/table mode: CSS grid (set inline by the script). Cards align at the top\n   of each row and are separated by a consistent divider line instead of the\n   staggered masonry border. */\n#fc-grid.fc-rows .fc-card {\n  border: none;\n  border-top: 1px solid rgba(128, 128, 128, 0.35);\n  border-radius: 0;\n}\n\n/* Masonry columns (explicit flex columns \u2014 performant; NOT CSS column-count). */\n#fc-grid .fc-col {\n  flex: 1 1 0;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n#fc-grid .fc-card {\n  position: relative !important;\n  transform: none !important;\n  width: 100%;\n  min-width: 0;\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25);\n  border-radius: 14px;\n  overflow: hidden;\n  /* Cards always grow to content \u2014 no height cap, no inner scrollbar. */\n  max-height: none;\n  /* The card is NOT a button: text selects/copies, images right-click save.\n     Only the reply (chat) icon opens the thread reader. */\n  cursor: auto;\n  user-select: text;\n  -webkit-touch-callout: none;\n}\n/* The clone keeps X's own cell divider (border-bottom on the cell's first\n   child). The card already has a border, so drop X's to avoid a double line. */\n#fc-grid .fc-card > * {\n  border-bottom-width: 0 !important;\n}\n#fc-grid .fc-card [data-testid=\"tweetText\"] {\n  cursor: text;\n  -webkit-touch-callout: default;\n}\n/* Action buttons (reply/like/repost/bookmark/share/\u22ef) forward to the live cell\n   \u2014 they are real click targets, so show a pointer. */\n#fc-grid .fc-card [data-testid=\"reply\"],\n#fc-grid .fc-card [role=\"group\"] button,\n#fc-grid .fc-card [data-testid=\"caret\"],\n#fc-grid .fc-card [data-testid=\"videoPlayer\"],\n#fc-grid .fc-card [data-testid=\"videoComponent\"] {\n  cursor: pointer;\n}\n/* X's menus/dialogs (share, \u22ef, repost) portal into #layers, which sits in a\n   z-index:0 ancestor stacking context. The overlay is therefore mounted INSIDE\n   #layers (see x-masonry.js mount()) as an earlier sibling, so those menus \u2014\n   later siblings \u2014 paint above the grid. No z-index override needed here. */\n\n/* In-card video player (syndication mp4 swapped in on click). */\n#fc-grid .fc-card video.fc-video {\n  display: block;\n  width: 100%;\n  height: auto;\n  max-height: 80vh;\n  background: #000;\n  border-radius: 12px;\n}\n/* Long posts (taller than the cap) scroll inline instead of showing \"Show more\".\n   The 8px scrollbar gutter is always reserved (no layout shift) but the thumb is\n   transparent until you hover the card \u2014 \"hover to get a scrollbar\". */\n#fc-grid .fc-card.fc-clipped {\n  overflow-y: auto;\n}\n#fc-grid .fc-card.fc-clipped::-webkit-scrollbar {\n  width: 8px;\n}\n#fc-grid .fc-card.fc-clipped::-webkit-scrollbar-thumb {\n  background: transparent;\n  border-radius: 4px;\n}\n#fc-grid .fc-card.fc-clipped:hover::-webkit-scrollbar-thumb {\n  background: rgba(128, 128, 128, 0.55);\n}\n#fc-grid .fc-card * {\n  min-width: 0 !important;\n  max-width: 100% !important;\n}\n\n/* Read easily: never clamp/truncate tweet text \u2014 show every post in full. Kills\n   X's line-clamp so cloned cards (whose \"Show more\" React handler is dead) still\n   render the whole caption. The masonry script also rewrites any remaining\n   \"Show more\" link into a real anchor to the post. */\n#fc-grid .fc-card [data-testid=\"tweetText\"],\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Avatar: X clips it with clip-path: url(#shape-circle), an SVG clipPath that\n   does NOT resolve inside our cloned overlay \u2192 the avatar renders unclipped\n   (square). Force a real CSS circle with an explicit 40x40 box (opt out of the\n   generic `.fc-card * { max-width:100% }`, which would otherwise shrink it). */\n#fc-grid .fc-card [data-testid=\"Tweet-User-Avatar\"],\n#fc-grid .fc-card [data-testid=\"Tweet-User-Avatar\"] * {\n  clip-path: none !important;\n}\n#fc-grid .fc-card [data-testid=\"Tweet-User-Avatar\"],\n#fc-grid .fc-card [data-testid=\"Tweet-User-Avatar\"] div,\n#fc-grid .fc-card [data-testid=\"Tweet-User-Avatar\"] img {\n  width: 40px !important;\n  height: 40px !important;\n  max-width: none !important;\n  border-radius: 9999px !important;\n  overflow: hidden !important;\n}\n\n/* Content full width WITHOUT overlap. A floated avatar column does not work:\n   X's tweet-text wrapper is display:flex (a BFC root), so the whole box is\n   pushed beside the float for its entire height \u2014 a tall empty strip. Instead\n   the avatar column is absolutely positioned in the row's top-left corner and\n   ONLY the tagged header line (.fc-hdr, holds the user name) is indented past\n   it; text and media below span the full card width. Classes are tagged by the\n   masonry script. */\n#fc-grid .fc-card .fc-row {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\n#fc-grid .fc-card .fc-avcol {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  min-width: 40px !important;\n  max-width: 40px !important;\n  /* Cap to the avatar itself: X leaves a tall thread-connector / spacer in\n     this column; clip it so it can't paint over the full-width content. */\n  height: 40px !important;\n  overflow: hidden !important;\n  margin: 0 !important;\n}\n#fc-grid .fc-card .fc-content {\n  display: block !important;\n  width: auto !important;\n  overflow: visible !important;\n}\n#fc-grid .fc-card .fc-content .fc-hdr {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Mobile: flush cards, tighter column gap, keep avatar overlay + hdr indent. */\n@media (max-width: 599px) {\n  /* One divider per post (like X): cards touch, only a bottom border. */\n  #fc-grid .fc-col {\n    gap: 0;\n  }\n  #fc-grid .fc-card {\n    border-radius: 0;\n    border: none;\n    border-bottom: 1px solid rgba(128, 128, 128, 0.35);\n  }\n  #fc-grid .fc-card article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n  #fc-grid .fc-card .fc-content .fc-hdr {\n    margin-left: 48px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow grid card (measured live: 204px card,\n   2 mobile columns) that leaves a tall, empty thumbnail column and squeezes the\n   quote text to ~115px. Stack it there: thumbnail on top, text full width below.\n   Wide cards (measured 490px desktop) keep X's own row \u2014 stacking made a 454px thumb. */\n#fc-grid .fc-card {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  #fc-grid .fc-card div:has(> [data-testid=\"testCondensedMedia\"]) {\n    flex-direction: column !important;\n  }\n  #fc-grid .fc-card div:has(> [data-testid=\"testCondensedMedia\"]) > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\narticle div[role=\"link\"]:has([data-testid=\"User-Name\"]) {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\narticle div[role=\"link\"]:has([data-testid=\"User-Name\"]) div:has(> * [data-testid=\"article-cover-image\"]):has(> * [data-testid=\"tweetText\"]) {\n  flex-direction: column !important;\n}\narticle div[role=\"link\"]:has([data-testid=\"User-Name\"]) div:has(> * [data-testid=\"article-cover-image\"]):has(> * [data-testid=\"tweetText\"]) > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n";
+  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n  pointer-events: none !important; /* never over a visible card's buttons */\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#xab-fab { order: 3; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone columns: cards touch, one divider per post, tighter padding. */\n@media (max-width: 599px) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n";
   function startMasonry() {
     const st = document.createElement('style'); st.id = 'xab-fc-css'; st.textContent = XCSS;
     (document.head || document.documentElement).appendChild(st);
     // ---- BEGIN public/x-masonry.js ----
-// FontChanger \u2014 X (Twitter) clone-based masonry reader + native thread reader.
+// TUCM Reader: X (Twitter) masonry grid + typography.
 // Plain classic content script (isolated world, no ES-module loader) so it runs
-// despite X's strict CSP. Harvests X's rendered tweets into our own full-width
-// masonry grid (kept permanently) and drives X's virtualized timeline in the
-// background to load more as you scroll our grid.
+// despite X's strict CSP.
 //
-// LAYOUT: full width to the right of the left nav on /home (html.fc-home hides
-// the right sidebar). Column count from chrome.storage (xColsMobile 1\u20133 /
-// xColsTablet 1\u20134 / xColsDesktop 'auto'|1\u20136); mobile (<600) tightens padding/gap.
-// Cards always grow to full height (no max-height cap).
+// GRID: the cards ARE X's own live cells ([data-testid="cellInnerDiv"]). We never
+// clone, move, wrap or remove them and never forward or synthesize a click: every
+// button, menu, link and video is X's own React node, in its own React parent.
+// We only set CSS variables on each cell (--fc-x, --fc-y, --fc-h) and x.css turns
+// them into columns.
 //
-// READER: clicking a card's reply (chat) icon opens X's OWN live thread (full
-// article + comments + every working button, exactly like the detail page)
-// WITHOUT a page reload. The rest of the card stays inert so text/media can be
-// selected and copied; links open in a new tab. We
-// hide the masonry overlay to reveal X's live thread and SPA-navigate X's router
-// (pushState + popstate). A floating "Back to grid" button navigates home and
-// restores the grid. The overlay is only hidden (never torn down), so scroll
-// position and harvested cards survive the round trip. (Floating the live thread
-// as a modal rendered a blank gray box \u2014 X fights position:fixed \u2014 so we reveal
-// it in place instead.)
+// WHY IT FILLS: X's virtualizer measures the cell WRAPPER's height, sums those
+// heights into translateY and mounts what lies within about 2500px of the viewport
+// (measured on live x.com, 2026-12-22). So each wrapper gets height = the distance
+// from its grid Y to the next cell's grid Y (0 for cells side by side) and its
+// content overflows. X's sums then equal our grid Y: it mounts the right cells and
+// loads more at the right time, using the page's own scroll.
 //
-// TOGGLES: layout (masonry <-> rows, xLayout) top-right; grid on/off
-// (fc-gridtoggle, xGridOff) bottom-right. Both persist in chrome.storage.local.
-//
-// PERF: masonry uses explicit flex columns (append each card to the shortest
-// column) \u2014 NOT CSS column-count. Harvest is debounced; clones are stripped of
-// data-testid so they are never re-scanned. We do NOT click X's inline "Show
-// more" (that reflowed every long tweet \u2014 a jank storm); truncated captions are
-// read in full in the thread reader instead. The bootstrap loader is capped.
+// Column count comes from chrome.storage (xColsMobile 1-3 / xColsTablet 1-4 /
+// xColsDesktop 'auto'|1-6). One column = X's own layout, only styled by x.css.
+// TOGGLES: layout (masonry <-> rows, xLayout) and grid on/off (xGridOff).
 (function () {
   'use strict';
-  var ID = 'fc-masonry';
-  var GAP = 10;
-  var MEDIA_GRACE = 6000; // ms to wait for a cell's media/cards to load before harvesting anyway
+  var GAP = 10; // px between cards (4 on a phone, see measure)
+  var HOLD = 1000; // ms a remounted card keeps its known height while X fills it again
+  var CELL = '[data-testid="cellInnerDiv"]';
 
   function isHome() {
     var h = location.hostname.replace(/^www\./, '');
     if (h !== 'x.com' && !/twitter\.com$/.test(h)) return false;
     return location.pathname === '/home' || location.pathname === '/';
   }
+  // Not innerWidth: on a phone that grows when one post is wider than the screen,
+  // and the grid would switch to the tablet column count.
+  function viewWidth() { return document.documentElement.clientWidth; }
   // Keep X's left nav visible; the grid fills the width to the RIGHT of it. The
   // right sidebar is hidden via CSS. Nav width is measured at runtime (it's
   // responsive: a wide labelled rail or a narrow icon rail).
@@ -418,18 +402,17 @@ const chrome = (() => {
     // rail to the left edge; we offset the grid by the rail's width, not the box.
     var rail = hdr.querySelector(':scope > div > div') || hdr;
     var w = Math.round(rail.getBoundingClientRect().width);
-    return (w > 0 && w < window.innerWidth * 0.5) ? w : 0;
+    return (w > 0 && w < viewWidth() * 0.5) ? w : 0;
   }
   // Bucket by viewport: <600 mobile, 600..1200 tablet, >1200 desktop.
   var xColsMobile = 1, xColsTablet = 2, xColsDesktop = 'auto';
-  var gridOff = false;
   function clampInt(n, lo, hi, fallback) {
     n = parseInt(n, 10);
     if (isNaN(n)) return fallback;
     return Math.max(lo, Math.min(hi, n));
   }
   function colCount() {
-    var iw = window.innerWidth;
+    var iw = viewWidth();
     if (iw < 600) return clampInt(xColsMobile, 1, 3, 1);
     if (iw <= 1200) return clampInt(xColsTablet, 1, 4, 2);
     if (xColsDesktop === 'auto') {
@@ -441,385 +424,324 @@ const chrome = (() => {
     }
     return clampInt(xColsDesktop, 1, 6, 3);
   }
+  var gridOff = false;
+  var layoutMode = 'masonry'; // 'masonry' (staggered columns) | 'rows' (aligned rows)
+  var layoutBtn = null, gridToggleBtn = null;
 
-  var seen = new Set();
-  var firstSeen = Object.create(null);
-  var expandClicked = new WeakSet(); // live cells whose inline "Show more" we already clicked
-  var incomplete = Object.create(null); // status-key -> clone harvested before its media had loaded
-  var cards = [];           // ordered card elements
-  var columnEls = [];       // current column containers
-  var curCols = 0;
-  var overlay = null, grid = null, mo = null, loading = false, scheduled = false;
-  var lastCount = 0, noProgress = 0;
-  var readerOpen = false, backBtn = null;
-  var layoutMode = 'masonry'; // 'masonry' (staggered columns) | 'rows' (aligned grid). Loaded from storage.
-  var layoutBtn = null;
-  var gridToggleBtn = null;
-  var cardLiveCells = typeof WeakMap !== 'undefined' ? new WeakMap() : null; // card -> live cell for menu feedback
-  var menuPendingCard = null;
+  // ---- Grid on X's live cells ------------------------------------------------
+  var host = null;            // X's list container (parent of the cells)
+  var wide = [];              // ancestors of host marked data-fc-wide
+  var order = [];             // records of every known cell, in timeline order
+  var byEl = new WeakMap();   // live cell -> record
+  var watched = new WeakSet(); // cells / contents already observed
+  var live = [];              // records of the cells mounted now
+  var cols = 0, colW = 0;
+  var pinnedCols = 0;         // column count the pinned columns belong to
+  var lastShift = 0, lastEnd = 0;
+  var cellMo = null, sizeRo = null, presizeEl = null;
 
-  function keyOf(article) {
-    var links = article.querySelectorAll('a[href*="/status/"]');
-    for (var i = 0; i < links.length; i++) {
-      var m = links[i].getAttribute('href').match(/\/status\/(\d+)/);
-      if (m) return m[1];
-    }
-    return (article.innerText || '').slice(0, 80);
+  function setVar(el, name, value) {
+    if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
   }
-  function statusHrefOf(article) {
-    var links = article.querySelectorAll('a[href*="/status/"]');
-    for (var i = 0; i < links.length; i++) {
-      if (/\/status\/\d+$/.test(links[i].getAttribute('href'))) return links[i].href; // clean permalink
-    }
-    return links.length ? links[0].href : '';
+  // X's own offset of a cell (inline transform: translateY(Npx)).
+  function offsetOf(cell) {
+    var m = /translateY\(([-\d.]+)px\)/.exec(cell.style.transform);
+    return m ? parseFloat(m[1]) : 0;
   }
-  // Ready when every <img> decoded AND every media wrapper (photo/link card) has
-  // its <img> \u2014 otherwise we'd clone an empty bordered box that never fills in.
-  function mediaReady(cell) {
-    // Avatar first \u2014 x.com is fully lazy, and a blank avatar is the most visible
-    // miss. X mounts the cell shell (text/buttons) BEFORE the avatar <img> even
-    // exists, so "no img yet" is just as unready as "img not decoded".
-    var avWrap = cell.querySelector('[data-testid="Tweet-User-Avatar"]');
-    if (avWrap && !avWrap.querySelector('img') && !hasBgImage(avWrap)) return false;
-    var avi = avWrap && avWrap.querySelector('img');
-    if (avi && (!avi.complete || avi.naturalWidth === 0)) return false;
-    // Unmounted photo: X renders a bare aspect-ratio placeholder inside the
-    // /photo/N anchor before the tweetPhoto wrapper + <img> mount (verified on
-    // live x.com: clone had the anchor + padding-bottom div only, live cell
-    // later grew data-testid="tweetPhoto" with a pbs.twimg.com img).
-    var phAnchors = cell.querySelectorAll('a[href*="/photo/"]');
-    for (var p = 0; p < phAnchors.length; p++) {
-      if (!phAnchors[p].querySelector('img') && !hasBgImage(phAnchors[p])) return false;
-    }
-    var imgs = cell.querySelectorAll('img');
-    for (var i = 0; i < imgs.length; i++) {
-      if (!imgs[i].complete || imgs[i].naturalWidth === 0) return false;
-    }
-    var wraps = cell.querySelectorAll('[data-testid="tweetPhoto"], [data-testid="card.wrapper"]');
-    for (var j = 0; j < wraps.length; j++) {
-      // A media wrapper is resolved once it has an <img> OR a background-image URL
-      // (X renders some card/photo media as a bg-image div, not an <img>).
-      if (!wraps[j].querySelector('img') && !hasBgImage(wraps[j])) return false;
-    }
-    return true;
+  function keyOf(cell) {
+    var link = cell.querySelector('article a[href*="/status/"]');
+    var m = link && /\/status\/(\d+)/.exec(link.getAttribute('href'));
+    if (!m) return 'x:' + (cell.textContent || '').slice(0, 80);
+    var ctx = cell.querySelector('[data-testid="socialContext"]'); // the same post reposted by someone else
+    return m[1] + (ctx ? ':' + ctx.textContent : '');
   }
-  function eagerImgs(root) {
-    var imgs = root.querySelectorAll('img');
-    for (var c = 0; c < imgs.length; c++) {
-      imgs[c].loading = 'eager';
-      imgs[c].setAttribute('decoding', 'sync');
-      imgs[c].removeAttribute('fetchpriority');
-      // X fades imgs in: inline opacity:0, then React sets 1 on load. The clone's
-      // React is dead, so a fully-loaded img stays invisible (verified live:
-      // complete=true, naturalWidth>0, computed opacity 0). Force it visible.
-      imgs[c].style.opacity = '1';
+  // Records of the mounted cells, merged into `order`. The mounted cells are one
+  // contiguous slice of the timeline, so a remounted cell is recognised by its place
+  // next to a known neighbour plus its key, never by key alone: empty separators and
+  // repeated posts share keys.
+  function reconcile(cells) {
+    var n = cells.length, recs = [], keys = [], i, fresh = false;
+    for (i = 0; i < n; i++) {
+      recs.push(byEl.get(cells[i]));
+      if (!recs[i]) fresh = true;
+      else if (recs[i].key.charAt(0) === 'x') recs[i].key = keyOf(cells[i]); // X filled a placeholder
     }
-  }
-  // X lazy-assigns media <img> src only when the REAL cell intersects the
-  // viewport; a clone's IntersectionObserver never fires, so an unfilled photo /
-  // link-card leaves a blank bordered box forever. Drop any media wrapper that
-  // has no real (http) image \u2014 the card keeps its text and any loadable media
-  // (a wrapper whose img already has an http src still loads in the overlay).
-  function stripEmptyMedia(clone) {
-    // Cloned <video> can't stream (its blob/MediaSource src is dead once detached),
-    // so keep only the poster frame; drop the whole player if it has no poster.
-    var vids = clone.querySelectorAll('video');
-    for (var v = 0; v < vids.length; v++) {
-      var vid = vids[v];
-      var poster = vid.getAttribute('poster') || '';
-      vid.removeAttribute('src');
-      while (vid.firstChild) vid.removeChild(vid.firstChild);
-      vid.setAttribute('preload', 'none');
-      if (poster.indexOf('http') === -1) {
-        var host = vid.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="tweetPhoto"]') || vid;
-        host.remove();
+    if (fresh) {
+      var at = new Map();
+      order.forEach(function (r, k) { at.set(r, k); });
+      var anchor = -1;
+      for (i = 0; i < n && anchor < 0; i++) if (recs[i] && at.has(recs[i])) anchor = i;
+      for (i = 0; i < n; i++) keys.push(recs[i] ? recs[i].key : keyOf(cells[i]));
+      // All cells are new elements (back from a post): line up on a post id.
+      for (i = 0; i < n && anchor < 0; i++) {
+        if (keys[i].charAt(0) === 'x') continue;
+        for (var k = 0; k < order.length; k++) {
+          if (order[k].key === keys[i]) { recs[i] = order[k]; anchor = i; break; }
+        }
+      }
+      if (anchor >= 0) {
+        extend(1); extend(-1);
+      }
+      for (i = 0; i < n; i++) {
+        if (recs[i] && byEl.get(cells[i]) === recs[i]) continue;
+        if (recs[i]) recs[i].hold = Date.now() + HOLD;
+        else recs[i] = { key: keys[i], col: -1, pinned: false, hold: 0, gone: false, settled: false, since: 0, h: 0, y: 0, base: 0 };
+        recs[i].el = cells[i];
+        byEl.set(cells[i], recs[i]);
       }
     }
-    var wraps = clone.querySelectorAll('[data-testid="tweetPhoto"], [data-testid="card.wrapper"]');
-    for (var i = 0; i < wraps.length; i++) {
-      // Keep the wrapper if it has a loadable image: an <img> with an http src, OR
-      // a nested element whose background-image points at an http URL (X renders
-      // some card/photo media as a background-image div, not an <img>).
-      if (wraps[i].querySelector('img[src^="http"]') || hasBgImage(wraps[i])) continue;
-      wraps[i].remove();
-    }
-    // Unmounted photo placeholder: a /photo/N anchor with no <img> at all (X
-    // hadn't mounted tweetPhoto yet when we cloned). Its aspect-ratio div +
-    // bordered ancestor render as a big empty box \u2014 remove the whole empty
-    // media region (climb while the parent holds nothing else real).
-    var phs = clone.querySelectorAll('a[href*="/photo/"]');
-    for (var p = 0; p < phs.length; p++) {
-      var a = phs[p];
-      if (a.querySelector('img[src^="http"]') || hasBgImage(a)) continue;
-      var top = a;
-      while (top.parentElement && top.parentElement !== clone &&
-             !top.parentElement.querySelector('[data-testid="tweetText"], [data-testid="User-Name"], time, img[src^="http"], video')) {
-        top = top.parentElement;
+    function extend(step) {
+      var pos = at.get(recs[anchor]);
+      for (var j = anchor + step; j >= 0 && j < n; j += step) {
+        if (recs[j]) { if (at.has(recs[j])) pos = at.get(recs[j]); continue; }
+        for (var d = 1; d <= 8; d++) { // a few removed cells may lie between
+          var r = order[pos + d * step];
+          if (!r) break;
+          if (r.key === keys[j] && recs.indexOf(r) < 0) { recs[j] = r; pos += d * step; break; }
+        }
       }
-      top.remove();
     }
+    // Replace that slice; cells X removed inside it disappear.
+    var set = new Set(recs), first = -1, last = -1;
+    for (i = 0; i < order.length; i++) if (set.has(order[i])) { if (first < 0) first = i; last = i; }
+    order = first < 0 ? recs.slice() : order.slice(0, first).concat(recs, order.slice(last + 1));
+    return recs;
   }
-  function hasBgImage(root) {
-    var els = root.querySelectorAll('*');
-    for (var i = 0; i < els.length; i++) {
-      var bg = els[i].style && els[i].style.backgroundImage;
-      if (bg && bg.indexOf('http') !== -1) return true;
-    }
-    return false;
-  }
-  // Tag the tweet's flex row + its avatar/content columns so CSS can overlay the
-  // avatar in the row's top-left corner and indent ONLY the header line beside it.
-  // Floating the avatar column does NOT work here: X's tweet-text wrapper is a
-  // flex container (a BFC root), so instead of its line boxes wrapping around the
-  // float, the whole box gets pushed 52px right for its full height \u2014 the empty
-  // strip the user keeps seeing. Absolute avatar + header margin has no such
-  // interaction, so text/media get the card's full width.
-  function tagAvatarLayout(clone) {
-    var av = clone.querySelector('[data-testid="Tweet-User-Avatar"]');
-    if (!av) return;
-    // Anchor on the tweet body (or name) so we tag the RIGHT columns regardless of
-    // DOM variation. The avatar column = highest ancestor of the avatar that does
-    // NOT contain the body; its parent is the flex row; the content column is the
-    // row child that DOES contain the body. (The old child-count walk mis-tagged a
-    // thread-connector line as the content column \u2192 body sat beside the float in a
-    // tall empty strip instead of wrapping under the avatar.)
-    var body = clone.querySelector('[data-testid="tweetText"]') ||
-               clone.querySelector('[data-testid="User-Name"]');
-    if (!body) return;
-    var col = av;
-    while (col.parentElement && col.parentElement !== clone && !col.parentElement.contains(body)) {
-      col = col.parentElement;
-    }
-    var row = col.parentElement;
-    if (!row || row === clone) return;
-    var content = null;
-    for (var i = 0; i < row.children.length; i++) {
-      if (row.children[i] !== col && row.children[i].contains(body)) { content = row.children[i]; break; }
-    }
-    if (!content) return;
-    row.classList.add('fc-row');
-    col.classList.add('fc-avcol');
-    content.classList.add('fc-content');
-    // Header line = the content child holding the user name; only IT gets the
-    // 52px indent so it sits beside the absolutely-positioned avatar. Everything
-    // after it (text, media, actions) spans the full card width.
-    var name = content.querySelector('[data-testid="User-Name"]');
-    var hdr = name;
-    while (hdr && hdr.parentElement !== content) hdr = hdr.parentElement;
-    if (!hdr) hdr = content.firstElementChild;
-    if (hdr) hdr.classList.add('fc-hdr');
-  }
-
-  function buildColumns(n) {
-    grid.textContent = '';
-    columnEls = [];
-    for (var i = 0; i < n; i++) {
-      var col = document.createElement('div');
-      col.className = 'fc-col';
-      grid.appendChild(col);
-      columnEls.push(col);
-    }
-    curCols = n;
-  }
-  function shortest() {
-    var best = columnEls[0];
-    for (var i = 1; i < columnEls.length; i++) {
-      if (columnEls[i].offsetHeight < best.offsetHeight) best = columnEls[i];
-    }
-    return best;
-  }
-  // Masonry: append to the shortest column. Rows: append straight to the grid in
-  // source order (CSS grid lays them out in aligned rows).
-  function place(el) {
-    if (layoutMode === 'rows') grid.appendChild(el);
-    else shortest().appendChild(el);
-  }
-
-  function positionOverlay() {
-    if (overlay) overlay.style.left = navWidth() + 'px'; // sit to the right of the left nav
-  }
-  // Switch the grid container between explicit flex columns (masonry) and a CSS
-  // grid whose rows align at the top (table/rows mode).
-  function applyGridStyle(n) {
+  // Grid position of every record: y = card top, base = X's offset for the cell, the
+  // running max of y. It grows by at least 1px per cell, so every known cell has its
+  // own offset (see presize).
+  function place(pinLimit) {
+    var bottoms = [], i, c, rec, base = -1;
+    for (c = 0; c < cols; c++) bottoms.push(0);
     if (layoutMode === 'rows') {
-      grid.classList.add('fc-rows');
-      grid.style.display = 'grid';
-      grid.style.gridTemplateColumns = 'repeat(' + n + ', minmax(0, 1fr))';
-      grid.style.alignItems = 'start';
-    } else {
-      grid.classList.remove('fc-rows');
-      grid.style.display = 'flex';
-      grid.style.gridTemplateColumns = '';
-      grid.style.alignItems = 'flex-start';
-    }
-  }
-  // Mobile (<600): overlay padding 0 and 4px gap; desktop keeps 8px / GAP.
-  function applyMobilePad() {
-    if (!overlay || !grid) return;
-    if (window.innerWidth < 600) {
-      overlay.style.padding = '0';
-      grid.style.gap = '4px';
-    } else {
-      overlay.style.padding = '8px';
-      grid.style.gap = GAP + 'px';
-    }
-  }
-  function layout() {
-    if (!grid) return;
-    positionOverlay();
-    applyMobilePad();
-    var n = colCount();
-    applyGridStyle(n);
-    // Re-parenting a scrollable card resets its scrollTop, so capture each card's
-    // scroll offset before any redistribute and restore it after. Without this,
-    // the periodic re-layout snapped a card the user was reading back to the top.
-    var scrolls = null;
-    if (layoutMode === 'rows') {
-      // Cards are direct grid children in source order. Drop any leftover column
-      // wrappers from a previous masonry render, then (re)append every card.
-      if (columnEls.length || grid.querySelector('.fc-col')) {
-        scrolls = saveScrolls();
-        grid.textContent = '';
-        columnEls = [];
-        curCols = 0;
-        for (var i = 0; i < cards.length; i++) grid.appendChild(cards[i]);
-        restoreScrolls(scrolls);
+      var n = 0, top = 0, end = 0;
+      for (i = 0; i < order.length; i++) {
+        rec = order[i];
+        if (n === cols && rec.h) { n = 0; top = end; }
+        rec.col = Math.min(n, cols - 1); rec.y = top; base = rec.base = Math.max(base + 1, top);
+        if (rec.h) { n++; end = Math.max(end, top + rec.h + GAP); }
       }
-    } else if (n !== curCols || columnEls.length === 0) {
-      scrolls = saveScrolls();
-      buildColumns(n);
-      for (var j = 0; j < cards.length; j++) place(cards[j]); // redistribute
-      restoreScrolls(scrolls);
+      return Math.max(base + 1, end);
     }
-  }
-  function saveScrolls() {
-    var s = [];
-    for (var i = 0; i < cards.length; i++) s[i] = cards[i].scrollTop;
-    return s;
-  }
-  function restoreScrolls(s) {
-    if (!s) return;
-    for (var i = 0; i < cards.length; i++) if (s[i]) cards[i].scrollTop = s[i];
-  }
-
-  // Build a display clone of a live cell (shared by harvest/refill/refreshCard).
-  // data-fc-y records the cell's document offset: X's virtualizer re-renders a
-  // dropped cell when that offset scrolls back into ITS viewport, which is how
-  // forwarded actions find their live cell again after X evicted it.
-  function makeCard(cell, k, statusHref) {
-    var clone = cell.cloneNode(true);
-    clone.removeAttribute('data-testid');
-    clone.removeAttribute('style');
-    clone.className = 'fc-card';
-    clone.setAttribute('data-fc-status', statusHref || '');
-    clone.setAttribute('data-fc-id', k);
-    clone.setAttribute('data-fc-y', String(Math.round(cell.getBoundingClientRect().top + window.scrollY)));
-    eagerImgs(clone);
-    stripEmptyMedia(clone);
-    tagAvatarLayout(clone);
-    return clone;
-  }
-
-  function harvest() {
-    if (!grid) return;
-    var now = Date.now();
-    var cells = document.querySelectorAll('[data-testid="cellInnerDiv"]'); // only X's live cells
-    for (var i = 0; i < cells.length; i++) {
-      var cell = cells[i];
-      var art = cell.querySelector('article');
-      if (!art) continue;
-      if (cell.hasAttribute('data-xab-hidden') || cell.querySelector('[data-xab-hidden]')) continue;
-      if (!art.querySelector('time')) continue;
-      var k = keyOf(art);
-      if (!k) continue;
-      if (seen.has(k)) {
-        // Re-fill pass: this cell was already harvested. If its clone went in
-        // before X had lazy-loaded the media and the live cell is now fully
-        // loaded, replace the clone with a complete fresh copy.
-        if (incomplete[k] && mediaReady(cell)) refill(k, cell);
-        continue;
+    for (i = 0; i < order.length; i++) {
+      rec = order[i];
+      if (!rec.pinned || rec.col >= cols) {
+        rec.col = 0;
+        for (c = 1; c < cols; c++) if (bottoms[c] < bottoms[rec.col]) rec.col = c;
       }
-      if (firstSeen[k] === undefined) firstSeen[k] = now;
-
-      // Auto-expand long posts: X's inline "Show more" is a <button role=button>
-      // (no href) that reveals the rest of the text IN PLACE with no navigation
-      // (verified on live x.com: click \u2192 path unchanged, text grew). Click it
-      // once per cell, then wait for the expansion before cloning so the card
-      // captures the full text and no dead "Show more" remains. Anchor-type
-      // show-more (has href \u2192 would navigate) is never clicked.
-      var sm = cell.querySelector('[data-testid="tweet-text-show-more-link"]');
-      var inlineExpand = sm && !(sm.tagName === 'A' && sm.getAttribute('href'));
-      if (inlineExpand && !expandClicked.has(cell)) {
-        expandClicked.add(cell);
-        try { sm.click(); } catch (e) { /* ignore */ }
+      rec.y = bottoms[rec.col];
+      base = rec.base = Math.max(base + 1, rec.y);
+      if (rec.h) bottoms[rec.col] += rec.h + GAP;
+      // A card the user has seen keeps its column, so it never jumps sideways.
+      if (rec.y < pinLimit) rec.pinned = true;
+    }
+    return Math.max(base + 1, Math.min.apply(null, bottoms));
+  }
+  function relayout() {
+    if (!host || cols < 2) return;
+    var cells = [], i, rec;
+    for (i = 0; i < host.children.length; i++) {
+      var el = host.children[i];
+      if (el.getAttribute('data-testid') === 'cellInnerDiv') cells.push({ el: el, t: offsetOf(el) });
+    }
+    if (!cells.length) return;
+    cells.sort(function (a, b) { return a.t - b.t; }); // stable: ties keep DOM order
+    // Tags first (they change heights), then reads, then writes: one forced layout.
+    cells.forEach(function (c) { tagCell(c.el); });
+    var t0 = cells[0].t;
+    var mounted = reconcile(cells.map(function (c) { return c.el; }));
+    for (i = 0; i < cells.length; i++) {
+      var cell = cells[i].el, body = cell.firstElementChild;
+      rec = mounted[i];
+      var h = body ? Math.ceil(body.getBoundingClientRect().height) : 0;
+      if (rec.key === 'x:') rec.hold = 0; // an empty cell has nothing to fill
+      var held = rec.hold > Date.now();
+      rec.gone = cell.hasAttribute('data-xab-hidden') || (rec.gone && held);
+      if (h <= 1 || rec.gone) h = 0; // X's empty separators and hidden ads take no room
+      // While X fills a remounted card it is first shorter, or for a moment taller.
+      if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { h = rec.h; relayoutSoon(rec.hold); }
+      if (h !== rec.h) rec.since = Date.now();
+      rec.h = h;
+      if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'], childList: true }); }
+      if (body && !watched.has(body)) { watched.add(body); sizeRo.observe(body); }
+    }
+    // Drop references to cells X removed (they would leak whole posts).
+    live.forEach(function (r) {
+      if (!r.el || r.el.isConnected) return;
+      r.el = null;
+      r.settled = Date.now() - r.since > HOLD; // else X was still filling it
+    });
+    live = mounted;
+    // Pin what is above, on, or up to one screen below the viewport.
+    var hostTop = host.getBoundingClientRect().top;
+    var end = place(window.innerHeight * 2 - hostTop - t0 + (mounted[0].base || 0));
+    // X's offset of the first mounted cell depends only on cells above it: anchor there.
+    var shift = t0 - mounted[0].base;
+    var next = order.indexOf(mounted[mounted.length - 1]) + 1;
+    for (i = 0; i < mounted.length; i++) {
+      rec = mounted[i];
+      var after = i + 1 < mounted.length ? mounted[i + 1].base : (next < order.length ? order[next].base : end);
+      setVar(rec.el, '--fc-x', rec.col * (colW + GAP) + 'px');
+      setVar(rec.el, '--fc-y', rec.y + shift + 'px');
+      setVar(rec.el, '--fc-h', after - rec.base + 'px');
+    }
+    lastShift = shift; lastEnd = end;
+    presize(false);
+    cellMo.takeRecords(); // our own style writes
+  }
+  // X measures a cell the moment it mounts, before any observer of ours runs, and
+  // moves the scroll by the difference to the height it remembers. So the known cells
+  // just outside the mounted slice get their wrapper height from a style rule keyed by
+  // the offset X will give them. Writing a stylesheet restyles the page, so it covers
+  // extra cells and is written again only when a needed rule is missing or changed.
+  var sized = new Map(); // offset -> height, as written
+  function sizeAt(i) {
+    return (i + 1 < order.length ? order[i + 1].base : lastEnd) - order[i].base;
+  }
+  function presize(all) {
+    var a = order.indexOf(live[0]), b = order.indexOf(live[live.length - 1]), i, ok = !all;
+    for (i = Math.max(0, a - 25); ok && i < Math.min(order.length, b + 26); i++) {
+      if (i < a || i > b) ok = sized.get(order[i].base + lastShift) === sizeAt(i);
+    }
+    if (ok) return;
+    sized = new Map();
+    for (i = Math.max(0, a - 80); i < Math.min(order.length, b + 81); i++) {
+      sized.set(order[i].base + lastShift, sizeAt(i));
+    }
+    var css = '';
+    sized.forEach(function (h, t) {
+      css += 'html.fc-multi [data-testid="cellInnerDiv"][style*="translateY(' + t + 'px)"]{--fc-h:' + h + 'px}\n';
+    });
+    if (!presizeEl) {
+      presizeEl = document.createElement('style');
+      presizeEl.id = 'fc-presize';
+      document.head.appendChild(presizeEl);
+    }
+    presizeEl.textContent = css;
+  }
+  // Marks for x.css on the parts of a post that need other layout. Attributes only (no
+  // node is added or moved); plain selectors, because :has() here cost about 50ms per
+  // scroll step (measured live).
+  var tagged = new WeakSet();
+  function tagPosts(root) {
+    var arts = root.querySelectorAll('article');
+    for (var i = 0; i < arts.length; i++) {
+      var names = arts[i].querySelectorAll('div[role="link"] [data-testid="User-Name"]');
+      for (var j = 0; j < names.length; j++) {
+        var q = names[j].closest('div[role="link"]');
+        if (tagged.has(q)) continue;
+        tagged.add(q);
+        q.setAttribute('data-fc-quote', '');
+        // A quoted X Article card and the quote text share one row: stack them.
+        var cover = q.querySelector('[data-testid="article-cover-image"]');
+        var text = cover && q.querySelector('[data-testid="tweetText"]');
+        if (text) {
+          var row = cover.parentElement;
+          while (row !== q && !row.contains(text)) row = row.parentElement;
+          if (row !== q) row.setAttribute('data-fc-stack', '');
+        }
       }
-      var stillTruncated = inlineExpand && cell.querySelector('[data-testid="tweet-text-show-more-link"]');
-
-      var ready = !stillTruncated && mediaReady(cell);
-      if (!ready && now - firstSeen[k] < MEDIA_GRACE) continue; // let media/text settle
-      seen.add(k);
-
-      var clone = makeCard(cell, k, statusHrefOf(art));
-      if (!ready) incomplete[k] = clone; // grace expired with media still missing \u2192 re-fill later
-      cards.push(clone);
-      place(clone);
     }
   }
-
-  // Toggle .fc-clipped when content overflows (no-op with max-height:none \u2014 kept
-  // so a future cap can reuse it). Re-run as images load & grow.
-  function markClipped() {
-    for (var i = 0; i < cards.length; i++) {
-      var c = cards[i];
-      c.classList.toggle('fc-clipped', c.scrollHeight > c.clientHeight + 4);
-    }
-  }
-
-  // Replace an incomplete clone (harvested before its media loaded) with a fresh
-  // full clone of the now-loaded live cell, in the same grid position.
-  function refill(k, cell) {
-    var old = incomplete[k];
-    if (!old || !old.parentNode) { delete incomplete[k]; return; }
-    if (old.getAttribute('data-fc-playing')) { delete incomplete[k]; return; } // in-card video running \u2014 never clobber
-    if (old.scrollTop > 4) return; // user is scrolling/reading this card \u2014 don't swap it out from under them
+  function tagCell(cell) {
     var art = cell.querySelector('article');
-    var fresh = makeCard(cell, k, art ? statusHrefOf(art) : (old.getAttribute('data-fc-status') || ''));
-    old.parentNode.replaceChild(fresh, old);
-    var idx = cards.indexOf(old);
-    if (idx >= 0) cards[idx] = fresh;
-    delete incomplete[k];
-    markClipped();
-  }
-
-  function schedule() {
-    if (scheduled) return;
-    scheduled = true;
-    requestAnimationFrame(function () { scheduled = false; harvest(); markClipped(); });
-  }
-
-  // Drive X's background timeline. X only mounts a cell's media/avatar when the
-  // cell sits in X's OWN viewport, so a blind one-viewport step can rush past a
-  // cell before it hydrates \u2014 the clone then stays blank forever. Instead, park
-  // the background viewport on the first cell that still needs media (unharvested
-  // or harvested-incomplete) and let it load; only when nothing on screen is
-  // pending do we step onward. Cells that refused to hydrate within twice the
-  // grace window are skipped so one dead cell can't stall the loader.
-  function advanceTimeline() {
-    var now = Date.now();
-    var cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
-    for (var i = 0; i < cells.length; i++) {
-      var cell = cells[i];
-      var art = cell.querySelector('article');
-      if (!art || !art.querySelector('time')) continue;
-      var k = keyOf(art);
-      if (!k) continue;
-      if (seen.has(k) && !incomplete[k]) continue;
-      if (firstSeen[k] !== undefined && now - firstSeen[k] > MEDIA_GRACE * 2) continue;
-      if (mediaReady(cell)) continue;
-      cell.scrollIntoView({ block: 'center' });
-      return;
+    if (cell.hasAttribute('data-fc-card') !== !!art) cell.toggleAttribute('data-fc-card', !!art);
+    if (!art) return;
+    var av = art.querySelector('[data-testid="Tweet-User-Avatar"]');
+    var col = av && !av.closest('div[role="link"]') && av.parentElement;
+    if (col && !tagged.has(col) && col.nextElementSibling) {
+      tagged.add(col);
+      col.setAttribute('data-fc-av', '');
+      col.parentElement.setAttribute('data-fc-row', '');
+      if (col.nextElementSibling.firstElementChild) col.nextElementSibling.firstElementChild.setAttribute('data-fc-hdr', '');
     }
-    window.scrollBy(0, window.innerHeight * 1.0);
+    var thumb = art.querySelector('[data-testid="testCondensedMedia"]');
+    if (thumb && !tagged.has(thumb)) { tagged.add(thumb); thumb.parentElement.setAttribute('data-fc-condensed', ''); }
+    tagPosts(cell);
+  }
+  var soon = 0;
+  function relayoutSoon(at) {
+    if (soon) return;
+    soon = setTimeout(function () { soon = 0; relayout(); }, Math.max(50, at - Date.now()));
+  }
+  // Column count / width from the real space. Returns with cols = 1 for X's own layout.
+  function measure() {
+    if (!host) return;
+    var n = colCount();
+    GAP = viewWidth() < 600 ? 4 : 10;
+    var root = document.documentElement;
+    var w = n > 1 ? Math.floor((host.clientWidth - (n - 1) * GAP) / n) : 0;
+    if (n === cols && w === colW) return;
+    for (var i = 0; i < order.length; i++) {
+      order[i].hold = 0; // heights change with the width
+      if (n !== pinnedCols) order[i].pinned = false;
+    }
+    cols = pinnedCols = n; colW = w;
+    root.classList.toggle('fc-multi', n > 1);
+    root.setAttribute('data-fc-cols', String(n));
+    setVar(root, '--fc-w', w + 'px');
+    relayout();
+  }
+  function mount(list) {
+    if (host === list) return;
+    if (host) detach();
+    host = list;
+    host.setAttribute('data-fc-host', version());
+    for (var p = host.parentElement; p && p.getAttribute('role') !== 'main'; p = p.parentElement) {
+      p.setAttribute('data-fc-wide', '');
+      wide.push(p);
+    }
+    // Mutation and resize callbacks run before the next paint, so a new or resized
+    // cell is never drawn in the wrong place.
+    cellMo = new MutationObserver(relayout);
+    cellMo.observe(host, { childList: true });
+    sizeRo = new ResizeObserver(function () { measure(); relayout(); });
+    sizeRo.observe(host);
+    watched = new WeakSet();
+    cols = 0; colW = 0;
+    measure();
+  }
+  // Keeps `order` and the wrapper heights (presize), so the grid and X's own scroll
+  // restore are the same when the user comes back from a post.
+  function detach() {
+    if (!host) return;
+    if (cols > 1 && live.length) presize(true);
+    cellMo.disconnect(); sizeRo.disconnect();
+    for (var i = 0; i < host.children.length; i++) {
+      var s = host.children[i].style;
+      s.removeProperty('--fc-x'); s.removeProperty('--fc-y'); s.removeProperty('--fc-h');
+    }
+    host.removeAttribute('data-fc-host');
+    wide.forEach(function (p) { p.removeAttribute('data-fc-wide'); });
+    wide = []; host = null; cols = 0; colW = 0; live = [];
+  }
+  function version() {
+    try { return chrome.runtime.getManifest().version; } catch (e) { return 'dev'; }
+  }
+  // Quote marks outside the grid (post pages, profiles, one column).
+  function tagPage() {
+    if (host && cols > 1) return;
+    if (host) for (var i = 0; i < host.children.length; i++) tagCell(host.children[i]);
+    else tagPosts(document);
+  }
+  var tagSoon = 0;
+  function onPageChange() {
+    sync();
+    if (!tagSoon) tagSoon = requestAnimationFrame(function () { tagSoon = 0; tagPage(); });
+  }
+  // Mount, follow or leave X's list. Cheap when nothing changed.
+  function sync() {
+    var on = !gridOff && isHome(), root = document.documentElement;
+    if (on !== root.classList.contains('fc-home')) {
+      // Set before X renders the list, so its first measurement is already right.
+      root.classList.toggle('fc-home', on);
+      root.classList.toggle('fc-multi', on && pinnedCols > 1);
+    }
+    if (!on) { if (host) detach(); return; }
+    if (host && host.isConnected) return;
+    if (host) detach();
+    var cell = document.querySelector('[data-testid="primaryColumn"] ' + CELL);
+    if (cell) mount(cell.parentElement);
   }
 
   // One shared bottom-right bar for the floating buttons (layout, grid on/off and
@@ -903,7 +825,7 @@ const chrome = (() => {
   function placeFabBar() {
     var bar = document.getElementById('fc-fabbar');
     if (!bar) return;
-    if (window.innerWidth >= 600) { bar.style.bottom = ''; return; }
+    if (viewWidth() >= 600) { bar.style.bottom = ''; return; }
     var lift = 0;
     var bb = document.querySelector('[data-testid="BottomBar"]');
     if (bb) {
@@ -938,8 +860,7 @@ const chrome = (() => {
     layoutMode = layoutMode === 'rows' ? 'masonry' : 'rows';
     try { chrome.storage.local.set({ xLayout: layoutMode }); } catch (e) { /* no storage */ }
     updateLayoutBtn();
-    layout();
-    markClipped();
+    relayout();
   }
   function loadLayoutMode() {
     try {
@@ -948,7 +869,7 @@ const chrome = (() => {
         if (mode === layoutMode) { updateLayoutBtn(); return; }
         layoutMode = mode;
         updateLayoutBtn();
-        if (grid) { layout(); markClipped(); }
+        relayout();
       });
     } catch (e) { /* no storage */ }
   }
@@ -966,503 +887,16 @@ const chrome = (() => {
       gridOff = !gridOff;
       try { chrome.storage.local.set({ xGridOff: gridOff }); } catch (e) { /* no storage */ }
       updateGridToggleBtn();
-      if (gridOff) unmount();
+      sync();
       syncChromeUi();
     });
     fabBar().appendChild(gridToggleBtn);
     updateGridToggleBtn();
   }
-  // Hide layout + grid toggle while reading; hide layout while grid off; hide
-  // grid toggle off /home.
+  // Grid toggle only on /home; layout button only while there are columns to lay out.
   function syncChromeUi() {
-    var home = isHome();
-    if (gridToggleBtn) gridToggleBtn.style.display = (home && !readerOpen) ? '' : 'none';
-    if (layoutBtn) layoutBtn.style.display = (home && !readerOpen && !gridOff && overlay) ? '' : 'none';
-  }
-
-  // ---- Reader (live thread, no reload) -------------------------------------
-  // Clicking a card's reply icon opens X's OWN live thread \u2014 full article, comments, and every
-  // button work exactly like the detail page \u2014 WITHOUT a page reload. We hide the
-  // masonry overlay to reveal X's live thread underneath and SPA-navigate X's
-  // router (pushState + popstate is what its history listener reacts to; a
-  // synthetic anchor click falls through to a full reload \u2014 verified on live
-  // x.com). A floating "Back to grid" button navigates home and restores the grid.
-  // The overlay is only hidden (never torn down), so scroll position and harvested
-  // cards survive the round trip. (Floating a live thread as a modal rendered a
-  // blank gray box \u2014 X's layout fights position:fixed \u2014 so we reveal it in place.)
-  function spaNavigate(href) {
-    try {
-      history.pushState({}, '', href);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    } catch (e) {
-      location.href = href; // last-resort fallback (full nav) if pushState is blocked
-    }
-  }
-  function ensureBackBtn() {
-    if (backBtn) return;
-    backBtn = document.createElement('button');
-    backBtn.id = 'fc-back';
-    backBtn.type = 'button';
-    backBtn.textContent = '\u2190 Back to grid';
-    backBtn.addEventListener('click', closeReader);
-    document.body.appendChild(backBtn);
-  }
-  function openReader(href) {
-    if (!href || readerOpen) return;
-    readerOpen = true;
-    if (overlay) overlay.style.display = 'none'; // reveal X's live thread underneath
-    ensureBackBtn();
-    backBtn.style.display = 'block';
-    syncChromeUi();
-    spaNavigate(href);
-  }
-  function closeReader() {
-    if (!readerOpen) return;
-    readerOpen = false;
-    if (backBtn) backBtn.style.display = 'none';
-    if (!isHome()) spaNavigate(location.origin + '/home');
-    if (overlay) overlay.style.display = ''; // grid (with its cards + scroll) comes right back
-    syncChromeUi();
-  }
-  // ---- Forwarding clone clicks to the LIVE cell ------------------------------
-  // Clones are dead React, so their buttons do nothing by themselves. But the
-  // live cell (when X still has it in the background timeline) reacts to a full
-  // synthetic pointer sequence (verified on live x.com: like toggled \u2192
-  // data-testid flipped like/unlike; share button opened X's real menu). Menus
-  // and dialogs render into X's #layers portal, which CSS raises above the
-  // overlay so they are visible and clickable.
-  // A menu/dialog X portaled into #layers is anchored to document coords of the
-  // live button \u2014 any background scroll drags it off-screen. Loader pauses
-  // while one is open.
-  function xMenuOpen() {
-    return !!document.querySelector('#layers [role="menu"], #layers [role="dialog"]');
-  }
-  // X drops its dropdown as `#layers \u2026 [role=menu]` with inline top/right
-  // anchored to the LIVE button \u2014 nowhere near the card the user clicked. Wait
-  // for the menu to mount (\u2264 ~1s), then pin it at the mouse point, clamped
-  // fully on-screen. Repositioning is safe: item clicks keep working
-  // (verified live \u2014 copy-link fired its toast after the move).
-  function moveMenuNear(x, y, preExisting) {
-    if (window.innerWidth < 600) return; // mobile: leave X's menu where it lands
-    var tries = 0;
-    var iv = setInterval(function () {
-      tries++;
-      var m = document.querySelector('#layers [role="menu"]');
-      if (m && m !== preExisting) {
-        clearInterval(iv);
-        m.style.position = 'fixed';
-        m.style.right = 'auto';
-        m.style.bottom = 'auto';
-        m.style.transform = 'none';
-        var r = m.getBoundingClientRect();
-        m.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
-        m.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
-      } else if (tries > 12) {
-        clearInterval(iv); // action had no menu (like/bookmark) \u2014 nothing to move
-      }
-    }, 80);
-  }
-  function liveArticleFor(card) {
-    var k = card.getAttribute('data-fc-id');
-    if (!k || !/^\d+$/.test(k)) return null;
-    var arts = document.querySelectorAll('[data-testid="cellInnerDiv"] article');
-    for (var i = 0; i < arts.length; i++) {
-      if (arts[i].querySelector('a[href*="/status/' + k + '"]')) return arts[i];
-    }
-    return null;
-  }
-  function forwardClick(el) {
-    el.click();
-  }
-  // Re-clone the live cell so a forwarded action's new state (heart color,
-  // count) shows up in the card. Retries while the cell is still hydrating \u2014
-  // a freshly restored cell mounts without media, and swapping the card for
-  // that shell would eat its images.
-  function refreshCard(card, attempt) {
-    if (card.getAttribute('data-fc-playing')) return; // in-card video running \u2014 never clobber
-    var art = liveArticleFor(card);
-    if (!art || !card.parentNode) return;
-    var cell = art.closest('[data-testid="cellInnerDiv"]');
-    if (!cell) return;
-    if (!mediaReady(cell)) {
-      if ((attempt || 0) < 5) setTimeout(function () { refreshCard(card, (attempt || 0) + 1); }, 700);
-      return;
-    }
-    var k = card.getAttribute('data-fc-id');
-    var fresh = makeCard(cell, k, statusHrefOf(art) || card.getAttribute('data-fc-status'));
-    var storedCell = cardLiveCells && cardLiveCells.get(card);
-    card.parentNode.replaceChild(fresh, card);
-    var idx = cards.indexOf(card);
-    if (idx >= 0) cards[idx] = fresh;
-    if (storedCell && cardLiveCells) cardLiveCells.set(fresh, storedCell);
-    if (menuPendingCard === card) menuPendingCard = fresh;
-    markClipped();
-  }
-  // ---- In-card video playback -----------------------------------------------
-  // A clone's <video> can never stream (blob/MediaSource dies on detach), but
-  // X's public syndication API returns direct video.twimg.com mp4 URLs \u2014 same
-  // host X's own player streams from, so the page's media-src CSP allows it.
-  // The fetch itself is CSP/CORS-blocked on x.com, so the background service
-  // worker does it (FC_TWEET_JSON). Failure falls back to the thread reader.
-  function bestVideoVariant(media) {
-    var vs = (media.video_info && media.video_info.variants) || [];
-    var best = null;
-    for (var i = 0; i < vs.length; i++) {
-      if (vs[i].content_type !== 'video/mp4') continue;
-      if (!best || (vs[i].bitrate || 0) > (best.bitrate || 0)) best = vs[i];
-    }
-    return best && best.url;
-  }
-  var tweetJsonCache = Object.create(null); // id -> syndication tweet JSON (hover would refetch otherwise)
-  function playVideoInCard(card, playerEl, hover) {
-    var k = card.getAttribute('data-fc-id');
-    // Hover is speculative \u2014 fail silently. A click falls back to the reader.
-    var fallback = hover ? function () {} : function () { openReader(card.getAttribute('data-fc-status')); };
-    var canSend = false;
-    try { canSend = !!(chrome.runtime && chrome.runtime.sendMessage); } catch (err) { canSend = false; }
-    if (!canSend || !/^\d+$/.test(k)) { fallback(); return; }
-    var players = card.querySelectorAll('[data-testid="videoPlayer"], [data-testid="videoComponent"]');
-    var idx = 0;
-    for (var i = 0; i < players.length; i++) if (players[i] === playerEl) { idx = i; break; }
-    var onTweet = function (j) {
-        var media = [];
-        var pools = [j.mediaDetails || []];
-        if (j.quoted_tweet && j.quoted_tweet.mediaDetails) pools.push(j.quoted_tweet.mediaDetails);
-        for (var p = 0; p < pools.length; p++) {
-          for (var m2 = 0; m2 < pools[p].length; m2++) {
-            var t = pools[p][m2].type;
-            if (t === 'video' || t === 'animated_gif') media.push(pools[p][m2]);
-          }
-        }
-        var m = media[idx] || media[0];
-        var url = m && bestVideoVariant(m);
-        if (!url) { fallback(); return; }
-        if (!playerEl.isConnected || playerEl.querySelector('video.fc-video')) return; // card refreshed / raced
-        var vid = document.createElement('video');
-        vid.className = 'fc-video';
-        vid.controls = true;
-        vid.autoplay = true;
-        vid.playsInline = true;
-        vid.preload = 'auto';
-        if (m.type === 'animated_gif') { vid.loop = true; vid.muted = true; vid.controls = false; }
-        // Hover preview starts muted (no user activation \u2014 unmuted play would be
-        // rejected); marked so mouseleave pauses it and a click keeps it.
-        if (hover) { vid.muted = true; vid.setAttribute('data-fc-hover', '1'); }
-        if ((m.media_url_https || '').indexOf('http') === 0) vid.poster = m.media_url_https;
-        vid.src = url;
-        vid.addEventListener('error', function () {
-          card.removeAttribute('data-fc-playing');
-          fallback(); // variant dead or media-src blocked \u2014 thread as last resort
-        }, { once: true });
-        card.setAttribute('data-fc-playing', '1'); // refill/refresh must not clobber the player
-        playerEl.textContent = '';
-        playerEl.appendChild(vid);
-        // A real click carries user activation \u2192 sound autoplay allowed. If the
-        // activation is gone (or the click was synthetic), retry muted \u2014 muted
-        // autoplay is always allowed; the user unmutes via the controls.
-        var p = vid.play();
-        if (p && p.catch) p.catch(function () {
-          vid.muted = true;
-          var q = vid.play();
-          if (q && q.catch) q.catch(function () { /* poster + controls remain */ });
-        });
-    };
-    if (tweetJsonCache[k]) { onTweet(tweetJsonCache[k]); return; }
-    try {
-      chrome.runtime.sendMessage({ type: 'FC_TWEET_JSON', id: k }, function (res) {
-        if ((chrome.runtime && chrome.runtime.lastError) || !res || !res.success) { fallback(); return; }
-        tweetJsonCache[k] = res.tweet || {};
-        onTweet(tweetJsonCache[k]);
-      });
-    } catch (err) { fallback(); }
-  }
-  // Hover-to-play: dwell 250ms on a card's video \u2192 muted inline preview; leave \u2192
-  // pause. A click on the running preview hands it to the native controls (and
-  // un-marks it so leaving no longer pauses).
-  var hoverTimer = null, hoverPlayer = null;
-  function onGridOver(e) {
-    var player = e.target.closest ? e.target.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"]') : null;
-    if (!player) return;
-    var card = player.closest('.fc-card');
-    if (!card) return;
-    var vid = player.querySelector('video.fc-video');
-    if (vid) {
-      if (vid.getAttribute('data-fc-hover') && vid.paused) {
-        var p = vid.play();
-        if (p && p.catch) p.catch(function () { /* stays paused */ });
-      }
-      return;
-    }
-    if (hoverPlayer === player) return; // dwell timer already armed
-    clearTimeout(hoverTimer);
-    hoverPlayer = player;
-    hoverTimer = setTimeout(function () {
-      hoverPlayer = null;
-      if (!player.isConnected || player.querySelector('video.fc-video')) return;
-      playVideoInCard(card, player, true);
-    }, 250);
-  }
-  function onGridOut(e) {
-    var player = e.target.closest ? e.target.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"]') : null;
-    if (!player) return;
-    if (e.relatedTarget && player.contains(e.relatedTarget)) return; // moved within the player
-    if (hoverPlayer === player) { clearTimeout(hoverTimer); hoverPlayer = null; }
-    var vid = player.querySelector('video.fc-video');
-    if (vid && vid.getAttribute('data-fc-hover') && !vid.paused) vid.pause();
-  }
-
-  // Bring an evicted cell back: scroll X's background timeline to the cell's
-  // recorded document offset and poll \u2014 the virtualizer re-renders it once its
-  // slot is inside X's viewport (verified live). Offsets can drift a little as
-  // X re-measures, so probe one viewport above/below before giving up.
-  var restoring = false;
-  function restoreLiveCell(card, cb) {
-    var y = parseInt(card.getAttribute('data-fc-y') || '', 10);
-    if (isNaN(y)) { cb(null); return; }
-    restoring = true;
-    loading = true; // freeze the loader \u2014 it must not fight this scroll
-    window.scrollTo(0, Math.max(0, y - Math.round(window.innerHeight / 2)));
-    var tries = 0;
-    var iv = setInterval(function () {
-      tries++;
-      var art = liveArticleFor(card);
-      if (art) { clearInterval(iv); restoring = false; loading = false; cb(art); return; }
-      if (tries === 8) window.scrollTo(0, Math.max(0, y - window.innerHeight * 1.5));
-      if (tries === 12) window.scrollTo(0, y);
-      if (tries >= 16) { clearInterval(iv); restoring = false; loading = false; cb(null); }
-    }, 200);
-  }
-  // Re-clone a live cell into an existing card in place (feedback notices after
-  // "Not interested" etc.). No mediaReady / article requirement.
-  function replaceCardFromCell(card, cell) {
-    if (!card || !card.parentNode || !cell) return card;
-    var clone = cell.cloneNode(true);
-    clone.removeAttribute('data-testid');
-    clone.removeAttribute('style');
-    clone.className = 'fc-card';
-    clone.setAttribute('data-fc-id', card.getAttribute('data-fc-id') || '');
-    clone.setAttribute('data-fc-status', card.getAttribute('data-fc-status') || '');
-    var y = card.getAttribute('data-fc-y');
-    if (y) clone.setAttribute('data-fc-y', y);
-    eagerImgs(clone);
-    stripEmptyMedia(clone);
-    tagAvatarLayout(clone);
-    card.parentNode.replaceChild(clone, card);
-    var idx = cards.indexOf(card);
-    if (idx >= 0) cards[idx] = clone;
-    if (cardLiveCells) cardLiveCells.set(clone, cell);
-    if (menuPendingCard === card) menuPendingCard = clone;
-    return clone;
-  }
-  // Forward a clone button click to the matching live control (testid / index /
-  // text), then pin any menu near the pointer. Falls back to restoring an
-  // evicted cell, then the thread reader.
-  function forwardToLive(card, btn, mx, my) {
-    if (restoring) return; // a restore drive is mid-flight \u2014 swallow, don't race
-    var act = function (root) {
-      var target = null;
-      var t = btn.getAttribute('data-testid');
-      if (t) target = root.querySelector('[data-testid="' + t + '"]');
-      if (!target) {
-        // Share has no data-testid \u2014 map by index within the actions row.
-        var cg = btn.closest('[role="group"]');
-        var lg = root.querySelector('[role="group"]');
-        if (cg && lg) {
-          var cb = cg.querySelectorAll('button');
-          var lb = lg.querySelectorAll('button');
-          for (var i = 0; i < cb.length; i++) {
-            if (cb[i] === btn && lb[i]) { target = lb[i]; break; }
-          }
-        }
-        // Translate / Undo / "Show fewer" \u2014 match by text on the live root
-        // (article, or the stored cell for feedback cards).
-        var btnText = (btn.textContent || '').trim();
-        if (btnText) {
-          var allBtns = root.querySelectorAll('button, [role="button"]');
-          for (var j = 0; j < allBtns.length; j++) {
-            if ((allBtns[j].textContent || '').trim() === btnText) { target = allBtns[j]; break; }
-          }
-        }
-      }
-      if (!target) return;
-      // X positions menus at the live button's on-screen coords; if the
-      // background timeline has scrolled past, the menu opens off-screen
-      // (measured top:-1513). Center the live cell first, then re-pin any
-      // menu that opens to the user's mouse point.
-      target.scrollIntoView({ block: 'center' });
-      var preMenu = document.querySelector('#layers [role="menu"]');
-      forwardClick(target);
-      var liveCell = target.closest('[data-testid="cellInnerDiv"]');
-      if (liveCell && cardLiveCells) cardLiveCells.set(card, liveCell);
-      menuPendingCard = card;
-      moveMenuNear(mx, my, preMenu);
-      setTimeout(function () { refreshCard(card); }, 1500); // let X commit the state change first
-    };
-    var art = liveArticleFor(card);
-    if (art) { act(art); return; }
-    var stored = cardLiveCells && cardLiveCells.get(card);
-    if (stored && stored.isConnected) { act(stored); return; }
-    // X evicted the cell (virtualized timeline) \u2014 restore it, then act. This
-    // used to fall back to the reader, which read as "every click opens the
-    // detail page". Only a failed restore opens the reader now.
-    restoreLiveCell(card, function (art2) {
-      if (art2) setTimeout(function () { act(art2); }, 300);
-      else openReader(card.getAttribute('data-fc-status'));
-    });
-  }
-  // Reply (chat) icon \u2192 thread reader. Video \u2192 in-card play. Other action
-  // buttons (like, repost, bookmark, share, \u22ef caret) \u2192 forwardToLive. Anchors
-  // open in a new tab. Everything else stays inert so text selects and images copy.
-  function onCardClick(e) {
-    var card = e.target.closest ? e.target.closest('.fc-card') : null;
-    if (!card) return;
-    if (e.target.closest('[data-testid="reply"]')) {
-      e.preventDefault();
-      e.stopPropagation();
-      openReader(card.getAttribute('data-fc-status'));
-      return;
-    }
-    var player = e.target.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"]');
-    if (player) {
-      e.preventDefault();
-      e.stopPropagation();
-      var pv = player.querySelector('video.fc-video');
-      if (pv) { pv.removeAttribute('data-fc-hover'); return; } // user engaged \u2014 keep playing on leave, controls take over
-      playVideoInCard(card, player);
-      return;
-    }
-    var btn = e.target.closest('button, [role="button"]');
-    if (btn && card.contains(btn) && !btn.closest('a[href]')) {
-      e.preventDefault();
-      e.stopPropagation();
-      var br = btn.getBoundingClientRect();
-      var mx = e.clientX || Math.round(br.left);
-      var my = e.clientY || Math.round(br.bottom);
-      forwardToLive(card, btn, mx, my);
-      return;
-    }
-    var a = e.target.closest('a[href]');
-    if (a) {
-      e.preventDefault();
-      e.stopPropagation();
-      window.open(a.href, '_blank');
-    }
-  }
-  // Right-click a card (not tweet text / video / shift) \u2192 open the \u22ef caret menu
-  // at the pointer via forwardToLive.
-  function onCardContextMenu(e) {
-    if (e.shiftKey) return;
-    if (e.target.closest && e.target.closest('[data-testid="tweetText"]')) return;
-    if (e.target.closest && (e.target.closest('video') || e.target.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"]'))) return;
-    var card = e.target.closest ? e.target.closest('.fc-card') : null;
-    if (!card || !grid || !grid.contains(card)) return;
-    var caretBtn = card.querySelector('[data-testid="caret"]');
-    if (!caretBtn) return;
-    e.preventDefault();
-    forwardToLive(card, caretBtn, e.clientX, e.clientY);
-  }
-  // After a layers menuitem click, watch the pending card's live cell and
-  // re-clone feedback UI (Not interested / Show fewer) into the card.
-  document.addEventListener('click', function (e) {
-    var mi = e.target.closest ? e.target.closest('#layers [role="menuitem"]') : null;
-    if (!mi) return;
-    var card = menuPendingCard;
-    if (!card || !cardLiveCells) return;
-    var liveCell = cardLiveCells.get(card);
-    if (!liveCell) return;
-    var cardId = card.getAttribute('data-fc-id');
-    var finished = false, settle = null;
-    // X swaps the cell in several steps; re-clone only once it has been quiet
-    // for 400ms, and again on later steps, until the 10s window closes.
-    var sync = function () {
-      if (!liveCell.isConnected) return;
-      var cur = card.parentNode ? card : null;
-      if (!cur && cardId) {
-        for (var i = 0; i < cards.length; i++) {
-          if (cards[i].getAttribute('data-fc-id') === cardId) { cur = cards[i]; break; }
-        }
-      }
-      if (!cur || !cur.parentNode) return;
-      card = replaceCardFromCell(cur, liveCell);
-    };
-    var obs = new MutationObserver(function () {
-      if (finished) return;
-      clearTimeout(settle);
-      settle = setTimeout(sync, 400);
-    });
-    obs.observe(liveCell, { subtree: true, childList: true, characterData: true });
-    setTimeout(function () { finished = true; obs.disconnect(); clearTimeout(settle); sync(); }, 10000);
-  }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && readerOpen) closeReader(); });
-
-  function mount() {
-    if (overlay) return;
-    document.documentElement.classList.add('fc-home'); // home CSS: keep left nav, hide right sidebar
-    overlay = document.createElement('div');
-    overlay.id = ID;
-    var bg = getComputedStyle(document.body).backgroundColor || '#fff';
-    var pad = window.innerWidth < 600 ? '0' : '8px';
-    var gap = window.innerWidth < 600 ? 4 : GAP;
-    overlay.style.cssText = 'position:fixed;top:0;left:' + navWidth() + 'px;right:0;bottom:0;overflow-y:auto;overscroll-behavior:none;' +
-      'overflow-x:hidden;z-index:9999;background:' + bg + ';padding:' + pad + ';';
-    // Mount INSIDE X's #layers portal: #layers lives in a z-index:0 ancestor
-    // stacking context, so a body-level z9999 overlay always painted ABOVE the
-    // menus/dialogs X portals there (share menu was unreachable). As an EARLIER
-    // sibling in the same context (z:0 vs their later DOM order) the grid still
-    // covers the timeline but X's menus paint on top. Fallback: body (tests).
-    var layersHost = document.getElementById('layers');
-    if (layersHost) overlay.style.zIndex = '0';
-    // Build marker: lets a live inspection confirm WHICH version is running
-    // (a stale extension load looks exactly like a logic bug otherwise).
-    try { overlay.setAttribute('data-fc-version', chrome.runtime.getManifest().version); }
-    catch (err) { overlay.setAttribute('data-fc-version', 'dev'); }
-    overlay.style.setProperty('--fc-bg', bg); // the clipped-card fade fades to the real bg
-    document.documentElement.style.setProperty('--fc-bg', bg); // lightbox modal uses it too
-    grid = document.createElement('div');
-    grid.id = 'fc-grid';
-    grid.style.cssText = 'gap:' + gap + 'px;';
-    overlay.appendChild(grid);
-    (layersHost || document.body).appendChild(overlay);
-    ensureLayoutBtn();
-    layout();
-    syncChromeUi();
-
-    grid.addEventListener('click', onCardClick, true); // capture: beat the clones' own link navs
-    grid.addEventListener('contextmenu', onCardContextMenu, true);
-    grid.addEventListener('mouseover', onGridOver);    // hover-to-play video previews
-    grid.addEventListener('mouseout', onGridOut);
-
-    overlay.addEventListener('scroll', function () {
-      noProgress = 0; // user engaged \u2192 allow loading again
-      if (loading || readerOpen || xMenuOpen()) return;
-      if (overlay.scrollTop + overlay.clientHeight > overlay.scrollHeight - 1500) {
-        loading = true;
-        // Targeted step + dwell: park X's viewport on the first cell still
-        // missing media so it hydrates before we move on (blind steps left
-        // permanent blanks \u2014 see advanceTimeline).
-        advanceTimeline();
-        setTimeout(function () { schedule(); loading = false; }, 1300);
-      }
-    }, { passive: true });
-
-    var container = document.querySelector('[data-testid="cellInnerDiv"]');
-    container = container ? container.parentElement : document.body;
-    mo = new MutationObserver(schedule);
-    mo.observe(container, { childList: true });
-    harvest();
-  }
-
-  function unmount() {
-    document.documentElement.classList.remove('fc-home');
-    if (mo) { mo.disconnect(); mo = null; }
-    if (overlay) { overlay.remove(); overlay = null; grid = null; }
-    if (backBtn) { backBtn.style.display = 'none'; }
-    readerOpen = false;
-    menuPendingCard = null;
-    seen = new Set(); firstSeen = Object.create(null); expandClicked = new WeakSet();
-    incomplete = Object.create(null);
-    cards = []; columnEls = []; curCols = 0; lastCount = 0; noProgress = 0;
-    syncChromeUi();
+    if (gridToggleBtn) gridToggleBtn.style.display = isHome() ? '' : 'none';
+    if (layoutBtn) layoutBtn.style.display = host ? '' : 'none';
   }
 
   // ---- Typography ----------------------------------------------------------
@@ -1513,8 +947,7 @@ const chrome = (() => {
     var alias = FONT_ALIAS[s.fontFamily];
     loadFontLink(alias || s.fontFamily);
     var fam = "'" + s.fontFamily + "', " + (alias ? "'" + alias + "', " : '') + "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    var textSel = '[data-testid="tweetText"], [data-testid="tweetText"] *, ' +
-      '#fc-grid .fc-card [data-testid="tweetText"], #fc-grid .fc-card [data-testid="tweetText"] *';
+    var textSel = '[data-testid="tweetText"], [data-testid="tweetText"] *';
     style.textContent =
       'body, body * { font-family: ' + fam + ' !important; }\n' +
       textSel + ' {\n' +
@@ -1549,8 +982,8 @@ const chrome = (() => {
         applyColPrefs(res);
         gridOff = !!(res && res.xGridOff);
         updateGridToggleBtn();
-        if (gridOff) unmount();
-        else if (grid) { layout(); markClipped(); }
+        sync();
+        measure();
         syncChromeUi();
       });
     } catch (e) { /* no storage */ }
@@ -1572,45 +1005,20 @@ const chrome = (() => {
   loadLayoutMode();
   loadGridPrefs();
 
-  window.addEventListener('resize', layout);
-  if (document.body) ensureReloadBtn(); else document.addEventListener('DOMContentLoaded', ensureReloadBtn, { once: true });
-  setInterval(function () {
+  window.addEventListener('resize', measure);
+  function start() {
     ensureReloadBtn();
-    if (!isHome()) {
-      syncChromeUi();
-      if (readerOpen) return; // reader drove the background page to a thread \u2014 keep the grid mounted (hidden)
-      unmount();
-      return;
-    }
     ensureGridToggleBtn();
+    ensureLayoutBtn();
+    // X swaps the list on route and tab changes; catch it before the next paint.
+    new MutationObserver(onPageChange).observe(document.body, { childList: true, subtree: true });
+    if (window.navigation) window.navigation.addEventListener('currententrychange', sync);
+    window.addEventListener('popstate', sync);
+    setInterval(function () { sync(); syncChromeUi(); }, 1000);
+    onPageChange();
     syncChromeUi();
-    if (readerOpen) return;  // reading a thread that lives at /home? never; guard anyway
-    if (gridOff) {
-      if (overlay) unmount();
-      return; // no mount/layout/schedule/loader while grid off
-    }
-    if (!document.querySelector('[data-testid="cellInnerDiv"]')) return;
-    mount();
-    layout();
-    schedule();
-    syncChromeUi();
-    // Loader: fill until the grid is scrollable AND keep feeding while the user
-    // sits near the grid's bottom (a scroll event can't fire once scrollTop is
-    // pinned at max, so the scroll handler alone starves there \u2014 verified live).
-    // STOP after a few rounds with no progress so it can't spin forever (the
-    // "loop running" bug); any user scroll resets the counter. Progress = new
-    // cards OR an incomplete card getting refilled, so the loader keeps dwelling
-    // while media is still hydrating.
-    var stamp = cards.length + ':' + Object.keys(incomplete).length;
-    if (stamp === lastCount) noProgress++; else { noProgress = 0; lastCount = stamp; }
-    var needMore = overlay && (overlay.scrollHeight <= overlay.clientHeight + 400 ||
-      overlay.scrollTop + overlay.clientHeight > overlay.scrollHeight - 1500);
-    if (!loading && noProgress < 8 && needMore && !xMenuOpen()) { // 8 ticks \u2248 9.6s: outlasts one MEDIA_GRACE hydration dwell
-      loading = true;
-      advanceTimeline();
-      setTimeout(function () { schedule(); loading = false; }, 1300);
-    }
-  }, 1200);
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
 })();
 
     // ---- END public/x-masonry.js ----

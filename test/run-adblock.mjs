@@ -3,14 +3,13 @@ import { chromium } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwr
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromePath } from './grid-harness.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const adblockPath = path.join(root, 'public/x-adblock.js');
 const videoDir = path.join(root, 'artifacts/videos-adblock');
-const exe =
-  process.env.HOME +
-  '/Library/Caches/ms-playwright/chromium-1252/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
+const exe = chromePath();
 
 fs.mkdirSync(videoDir, { recursive: true });
 const adblockSrc = fs.readFileSync(adblockPath, 'utf8');
