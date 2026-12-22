@@ -22,4 +22,4 @@ node test/run-masonry-devices.mjs
 ## Cài đặt
 
 - NetBird: http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
-- LAN: http://192.168.8.180:7446/x-masonry.user.js
+- LAN: http://192.168.8.209:7446/x-masonry.user.js

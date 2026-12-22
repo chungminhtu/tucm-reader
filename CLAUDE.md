@@ -9,7 +9,7 @@ the X code. It ships the SAME code to two targets:
 2. **Tampermonkey userscript** for phones/Edge mobile (`python3 userscript/build.py`
    → `userscript/dist/x-masonry.user.js`, served at
    NetBird `http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js` and
-   LAN `http://192.168.8.180:7446/x-masonry.user.js`).
+   LAN `http://192.168.8.209:7446/x-masonry.user.js`).
 
 Shared files — the ONLY copies. Both targets load them UNCHANGED (no string surgery):
 
