@@ -18,6 +18,7 @@ Shared files — the ONLY copies. Both targets load them UNCHANGED (no string su
 | `public/x-adblock.js` | ad hiding: label scan + no-`<time>` signal, active MutationObserver + 1 s sweep, hides with `data-xab-hidden` (never `.remove()`) — on EVERY x.com page, grid or not |
 | `public/x-masonry.js` | masonry grid on X's own cells, columns, button bar, grid on/off |
 | `public/x-panel.js` | Aa settings panel (font, size, weight, line height, letter spacing, columns) — shared, loaded after x-masonry.js |
+| `public/x-dialog.js` | click on a post opens X's own post page in a dialog (same-origin frame) |
 | `src/content/x.css` | grid layout |
 
 Userscript-only glue: `userscript/shim.js` (chrome.* → GM_*).

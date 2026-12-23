@@ -2,6 +2,7 @@
 // typography / columns code reads from chrome.storage.local.
 (() => {
   'use strict';
+  if (window.top !== window) return; // not inside the post dialog
   // Only families that ship the Google Fonts "vietnamese" subset (checked 2026-11-11).
   const FONTS = ['Lexend Deca', 'Plus Jakarta Sans', 'Manrope', 'Tilt Neon', 'Alata', 'Zalando Sans', 'Geologica', 'Readex Pro', 'Literata', 'Bookerly'];
   const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto' };

@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1223.1129
+// @version      2026.1223.1143
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -13,7 +13,6 @@
 // @grant        GM_registerMenuCommand
 // @connect      fonts.googleapis.com
 // @connect      fonts.gstatic.com
-// @noframes
 // @downloadURL  http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
 // @updateURL    http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
 // ==/UserScript==
@@ -352,7 +351,7 @@ const chrome = (() => {
   return api;
 })();
 
-  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-fc-composer] {\n  display: none !important;\n}\nhtml.fc-nav-off header[role=\"banner\"] {\n  display: none !important;\n}\n/* Post or article page: no side bars, X's own column in the middle. */\n@media (min-width: 600px) {\n  html.fc-read header[role=\"banner\"],\n  html.fc-read [data-testid=\"sidebarColumn\"] {\n    display: none !important;\n  }\n  html.fc-read main[role=\"main\"] {\n    align-items: stretch !important;\n  }\n  /* The wrappers around the column, never anything inside it. */\n  html.fc-read main[role=\"main\"] div:not([data-testid=\"primaryColumn\"], [data-testid=\"primaryColumn\"] *) {\n    width: 100% !important;\n    max-width: none !important;\n  }\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    margin: 0 auto !important;\n  }\n}\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n  pointer-events: none !important; /* never over a visible card's buttons */\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#fc-navtoggle { order: 3; }\n#xab-fab { order: 4; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#fc-navtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#fc-navtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone columns: cards touch, one divider per post, tighter padding. */\n@media (max-width: 599px) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n";
+  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-fc-composer] {\n  display: none !important;\n}\nhtml.fc-nav-off header[role=\"banner\"] {\n  display: none !important;\n}\n/* Post or article page: no side bars, X's own column in the middle. */\n@media (min-width: 600px) {\n  html.fc-read header[role=\"banner\"],\n  html.fc-read [data-testid=\"sidebarColumn\"] {\n    display: none !important;\n  }\n  html.fc-read main[role=\"main\"] {\n    align-items: stretch !important;\n  }\n  /* The wrappers around the column, never anything inside it. */\n  html.fc-read main[role=\"main\"] div:not([data-testid=\"primaryColumn\"], [data-testid=\"primaryColumn\"] *) {\n    width: 100% !important;\n    max-width: none !important;\n  }\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    margin: 0 auto !important;\n  }\n}\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n  pointer-events: none !important; /* never over a visible card's buttons */\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#fc-navtoggle { order: 3; }\n#xab-fab { order: 4; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#fc-navtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#fc-navtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone columns: cards touch, one divider per post, tighter padding. */\n@media (max-width: 599px) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n\n/* A post opened over the page (public/x-dialog.js): X's own post page in a frame. */\n#fc-dialog {\n  box-sizing: border-box;\n  width: min(720px, 94vw);\n  height: 94vh;\n  max-width: none;\n  max-height: none;\n  margin: auto;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid rgba(128, 128, 128, 0.35);\n  border-radius: 16px;\n}\n#fc-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }\n#fc-dialog-frame { display: block; width: 100%; height: 100%; border: 0; opacity: 0; }\n#fc-dialog-close {\n  position: absolute;\n  top: 8px;\n  right: 12px;\n  width: 36px;\n  height: 36px;\n  border: 0;\n  border-radius: 50%;\n  background: rgba(15, 20, 25, 0.75);\n  color: #fff;\n  font-size: 16px;\n  cursor: pointer;\n}\n";
   function startMasonry() {
     const st = document.createElement('style'); st.id = 'xab-fc-css'; st.textContent = XCSS;
     (document.head || document.documentElement).appendChild(st);
@@ -379,6 +378,15 @@ const chrome = (() => {
 // TOGGLES: layout (masonry <-> rows, xLayout) and grid on/off (xGridOff).
 (function () {
   'use strict';
+  // In a frame only the post dialog (x-dialog.js) is ours: fonts and html.fc-read, no grid, no buttons.
+  var inDialog = window.top !== window;
+  if (inDialog) {
+    try { if (window.frameElement.id !== 'fc-dialog-frame') return; } catch (e) { return; }
+    // Keys in the frame do not reach the dialog. Esc closes X's own menu or viewer first.
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"], [role="menu"]')) window.frameElement.closest('dialog').close();
+    }, true);
+  }
   var GAP = 10; // px between cards (4 on a phone, see measure)
   var HOLD = 1000; // ms a remounted card keeps its known height while X fills it again
   var CELL = '[data-testid="cellInnerDiv"]';
@@ -761,9 +769,9 @@ const chrome = (() => {
   }
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
-    var on = !gridOff && isHome(), root = document.documentElement;
+    var on = !inDialog && !gridOff && isHome(), root = document.documentElement;
     // A post or article page: x.css hides both side bars, X's own page stays as it is.
-    root.classList.toggle('fc-read', /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
+    root.classList.toggle('fc-read', inDialog || /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
     if (on !== root.classList.contains('fc-home')) {
       // Set before X renders the list, so its first measurement is already right.
       root.classList.toggle('fc-home', on);
@@ -1084,10 +1092,12 @@ const chrome = (() => {
 
   window.addEventListener('resize', measure);
   function start() {
-    ensureReloadBtn();
-    ensureGridToggleBtn();
-    ensureNavToggleBtn();
-    ensureLayoutBtn();
+    if (!inDialog) {
+      ensureReloadBtn();
+      ensureGridToggleBtn();
+      ensureNavToggleBtn();
+      ensureLayoutBtn();
+    }
     // X swaps the list on route and tab changes; catch it before the next paint.
     new MutationObserver(onPageChange).observe(document.body, { childList: true, subtree: true });
     if (window.navigation) window.navigation.addEventListener('currententrychange', sync);
@@ -1107,6 +1117,7 @@ const chrome = (() => {
 // typography / columns code reads from chrome.storage.local.
 (() => {
   'use strict';
+  if (window.top !== window) return; // not inside the post dialog
   // Only families that ship the Google Fonts "vietnamese" subset (checked 2026-11-11).
   const FONTS = ['Lexend Deca', 'Plus Jakarta Sans', 'Manrope', 'Tilt Neon', 'Alata', 'Zalando Sans', 'Geologica', 'Readex Pro', 'Literata', 'Bookerly'];
   const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto' };
@@ -1230,6 +1241,84 @@ const chrome = (() => {
   }
   function start() { chrome.storage.local.get(DEF, build); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
+})();
+
+// Opens a post in a dialog over the page (shared: extension + userscript).
+// The dialog holds X's OWN post page in a same-origin frame (X allows it:
+// X-Frame-Options SAMEORIGIN, frame-src 'self'), so every button in it is X's.
+// Inside the frame x-masonry.js sets html.fc-read, which hides both side bars.
+(function () {
+  'use strict';
+  if (window.top !== window) return;
+  var MIN_WIDTH = 700; // below this X's own full page is already the best view
+  var dlg = null, backKey = null;
+
+  // The post's address when this click means "open the post", else ''.
+  function postUrl(e) {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return '';
+    if (document.documentElement.clientWidth < MIN_WIDTH || document.documentElement.classList.contains('fc-read')) return '';
+    var t = e.target.closest ? e.target : e.target.parentElement;
+    var post = t && t.closest('[data-testid="cellInnerDiv"] article');
+    if (!post) return '';
+    var a = t.closest('a[href]');
+    if (!a) {
+      if (String(getSelection())) return '';
+      // Buttons, media and quoted posts keep X's own click.
+      var own = t.closest('button, [role="button"], [role="group"], [role="link"], [role="menuitem"], input, video, [data-testid="tweetPhoto"], [data-testid="videoPlayer"]');
+      if (own && post.contains(own)) return '';
+      var time = post.querySelector('a[href*="/status/"] time');
+      a = time && time.closest('a');
+    }
+    return a && a.origin === location.origin && /^\/\w+\/(status|article)\/\d+\/?$/.test(a.pathname) ? a.href : '';
+  }
+
+  function close() { if (dlg) dlg.close(); }
+
+  function open(url) {
+    var d = dlg = document.createElement('dialog');
+    d.id = 'fc-dialog';
+    d.style.background = getComputedStyle(document.body).backgroundColor;
+    var x = document.createElement('button');
+    x.type = 'button'; x.id = 'fc-dialog-close'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', close);
+    var f = document.createElement('iframe');
+    f.id = 'fc-dialog-frame'; f.src = url;
+    d.append(f, x);
+    d.addEventListener('click', function (e) { if (e.target === d) close(); }); // backdrop
+    d.addEventListener('close', function () { d.remove(); if (dlg === d) dlg = null; });
+    document.body.append(d);
+    d.showModal();
+    // Show the frame once X has drawn the post without its side bars. If X never
+    // draws it in a frame, open the full page instead of leaving an empty dialog.
+    var until = Date.now() + 12000;
+    var timer = setInterval(function () {
+      var doc = null;
+      try { doc = f.contentDocument; } catch (e) { /* not X's page */ }
+      var ready = doc && doc.querySelector('html.fc-read [data-testid="primaryColumn"] article');
+      if (ready) f.style.opacity = 1;
+      if (ready || dlg !== d) clearInterval(timer);
+      else if (Date.now() > until) { clearInterval(timer); location.assign(url); }
+    }, 100);
+    // Browser Back closes the dialog instead of leaving the feed. One entry is
+    // enough: it is used again while it is still the current one.
+    var nav = window.navigation, key = nav && nav.currentEntry && nav.currentEntry.key;
+    if (!key || key !== backKey) {
+      history.pushState(history.state, '', location.href);
+      backKey = nav && nav.currentEntry ? nav.currentEntry.key : null;
+    }
+  }
+
+  window.addEventListener('click', function (e) {
+    var url = e.isTrusted && postUrl(e);
+    if (!url) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    open(url);
+  }, true);
+  window.addEventListener('popstate', function (e) {
+    if (!dlg) return;
+    e.stopImmediatePropagation(); // same page for X: nothing to route
+    close();
+  }, true);
 })();
 
 })();

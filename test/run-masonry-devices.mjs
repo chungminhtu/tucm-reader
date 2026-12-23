@@ -211,14 +211,48 @@ await run('readPage', { viewport: { width: 1680, height: 900 } }, async (page) =
     return { off: Math.abs(c.left - (document.documentElement.clientWidth - c.width) / 2) <= 1, w: c.width, nav: w('header[role="banner"]'), side: w('[data-testid="sidebarColumn"]'), over: document.documentElement.scrollWidth > document.documentElement.clientWidth };
   });
   const ok = (g) => g.off && g.w === 600 && !g.nav && !g.side && !g.over, r = {};
-  const link = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-fc-host] article a[href]')].find((x) => x.getBoundingClientRect().top > 100).getBoundingClientRect(); return { x: e.left + 5, y: e.top + 5 }; });
-  await page.mouse.click(link.x, link.y); await page.waitForTimeout(500); r.post = await geom();
+  await page.goto('https://x.com/u/status/1000'); await page.waitForTimeout(800); r.post = await geom();
   await page.goBack(); await page.waitForTimeout(1200);
   r.home = await page.evaluate(() => ({ nav: document.querySelector('header[role="banner"]').offsetWidth, read: document.documentElement.classList.contains('fc-read') }));
   await page.goto('https://x.com/u/article/2000'); await page.waitForTimeout(800); r.article = await geom();
   await page.setViewportSize({ width: 700, height: 900 }); await page.waitForTimeout(500); r.narrow = await geom();
   await page.goto('https://x.com/u'); await page.waitForTimeout(800); r.profile = await geom();
   return { ...r, pass: ok(r.post) && ok(r.article) && ok(r.narrow) && r.home.nav > 0 && !r.home.read && r.profile.nav > 0 };
+});
+
+// A click on a post opens X's own post page in a dialog; the grid stays behind it untouched.
+await run('dialog', desktop, async (page) => {
+  await page.mouse.move(700, 400);
+  for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 450); await page.waitForTimeout(80); }
+  await page.waitForTimeout(1500);
+  const pos = () => page.evaluate(() => JSON.stringify([scrollY, location.pathname, [...document.querySelectorAll('[data-fc-host] > *')].map((c) => { const r = c.firstElementChild?.getBoundingClientRect(); return r && [c.__it.id, Math.round(r.left), Math.round(r.top)]; })]));
+  const spot = (sel) => page.evaluate((sel) => { const e = [...document.querySelectorAll('[data-fc-host] article ' + sel)].find((x) => { const y = x.getBoundingClientRect().top; return y > 100 && y < 700; }), r = e.getBoundingClientRect(); return [r.left + 4, r.top + 4]; }, sel);
+  const isOpen = () => page.evaluate(() => !!document.querySelector('#fc-dialog[open]'));
+  const before = await pos(), r = {};
+  await page.mouse.click(...await spot('[data-testid="tweetText"]')); await page.waitForTimeout(1500);
+  const frame = page.frames().find((f) => /\/status\/\d+$/.test(f.url()));
+  r.inside = await frame.evaluate(() => ({ post: !!document.getElementById('thread'), nav: document.querySelector('header[role="banner"]').offsetWidth, side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth, w: document.querySelector('[data-testid="primaryColumn"]').offsetWidth, over: document.documentElement.scrollWidth > innerWidth, shown: getComputedStyle(frameElement).opacity === '1', buttons: !!document.getElementById('fc-fabbar'), font: !!document.getElementById('fc-x-font') }));
+  await page.screenshot({ path: path.join(root, 'artifacts/dialog-1440.png') });
+  r.x = await isOpen(); await page.click('#fc-dialog-close'); await page.waitForTimeout(200); r.x = r.x && !(await isOpen());
+  const openTime = async () => { await page.mouse.click(...await spot('time')); await page.waitForTimeout(1200); return isOpen(); };
+  r.back = await openTime(); await page.goBack(); await page.waitForTimeout(400); r.back = r.back && !(await isOpen());
+  r.backdrop = await openTime(); await page.mouse.click(20, 450); await page.waitForTimeout(200); r.backdrop = r.backdrop && !(await isOpen());
+  r.esc = await openTime(); await page.frames().at(-1).click('#thread'); await page.keyboard.press('Escape'); await page.waitForTimeout(200); r.esc = r.esc && !(await isOpen());
+  r.same = before === await pos();
+  await page.evaluate(() => { window.__hits.length = 0; });
+  await page.mouse.click(...await spot('[data-testid="like"]')); await page.waitForTimeout(200);
+  r.like = await page.evaluate(() => window.__hits.length === 1 && window.__hits[0].trusted && !document.getElementById('fc-dialog'));
+  const n = r.inside;
+  return { ...r, pass: n.post && !n.nav && !n.side && n.w === 600 && n.shown && !n.over && !n.buttons && n.font && r.x && r.back && r.backdrop && r.esc && r.same && r.like };
+});
+
+// X draws nothing in the frame: the full post page opens instead of an empty dialog.
+await run('dialogFallback', desktop, async (page) => {
+  await page.context().route('https://x.com/u/status/**', (r) => (r.request().frame().parentFrame() ? r.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }) : r.fallback()));
+  const p = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-fc-host] article time')].find((x) => x.getBoundingClientRect().top > 100).getBoundingClientRect(); return [r.left + 4, r.top + 4]; });
+  await page.mouse.click(...p); await page.waitForTimeout(14500);
+  const s = await page.evaluate(() => ({ path: location.pathname, post: !!document.getElementById('thread'), dialog: !!document.getElementById('fc-dialog') }));
+  return { ...s, pass: /^\/u\/status\/\d+$/.test(s.path) && s.post && !s.dialog };
 });
 
 await run('gridOff', desktop, async (page) => {

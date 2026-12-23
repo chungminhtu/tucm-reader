@@ -29,20 +29,28 @@ export default defineManifest({
     css: ['src/content/x.css'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_start',
+    all_frames: true, // the post dialog's frame
   }, {
     // Shared ad hider also used by the userscript (public/x-adblock.js).
     js: ['public/x-adblock.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_start',
+    all_frames: true, // the post dialog's frame
   }, {
     // Plain classic JS from public/ (not bundled as a module) so it runs under
     // X's strict CSP: masonry columns on X's own live posts.
     js: ['public/x-masonry.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',
+    all_frames: true,
   }, {
     // Shared Aa panel (public/x-panel.js), same isolated world, after x-masonry.js.
     js: ['public/x-panel.js'],
+    matches: ['https://x.com/*', 'https://twitter.com/*'],
+    run_at: 'document_idle',
+  }, {
+    // Shared post dialog.
+    js: ['public/x-dialog.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',
   }],

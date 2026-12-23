@@ -20,6 +20,15 @@
 // TOGGLES: layout (masonry <-> rows, xLayout) and grid on/off (xGridOff).
 (function () {
   'use strict';
+  // In a frame only the post dialog (x-dialog.js) is ours: fonts and html.fc-read, no grid, no buttons.
+  var inDialog = window.top !== window;
+  if (inDialog) {
+    try { if (window.frameElement.id !== 'fc-dialog-frame') return; } catch (e) { return; }
+    // Keys in the frame do not reach the dialog. Esc closes X's own menu or viewer first.
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !document.querySelector('[role="dialog"], [role="menu"]')) window.frameElement.closest('dialog').close();
+    }, true);
+  }
   var GAP = 10; // px between cards (4 on a phone, see measure)
   var HOLD = 1000; // ms a remounted card keeps its known height while X fills it again
   var CELL = '[data-testid="cellInnerDiv"]';
@@ -402,9 +411,9 @@
   }
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
-    var on = !gridOff && isHome(), root = document.documentElement;
+    var on = !inDialog && !gridOff && isHome(), root = document.documentElement;
     // A post or article page: x.css hides both side bars, X's own page stays as it is.
-    root.classList.toggle('fc-read', /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
+    root.classList.toggle('fc-read', inDialog || /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
     if (on !== root.classList.contains('fc-home')) {
       // Set before X renders the list, so its first measurement is already right.
       root.classList.toggle('fc-home', on);
@@ -725,10 +734,12 @@
 
   window.addEventListener('resize', measure);
   function start() {
-    ensureReloadBtn();
-    ensureGridToggleBtn();
-    ensureNavToggleBtn();
-    ensureLayoutBtn();
+    if (!inDialog) {
+      ensureReloadBtn();
+      ensureGridToggleBtn();
+      ensureNavToggleBtn();
+      ensureLayoutBtn();
+    }
     // X swaps the list on route and tab changes; catch it before the next paint.
     new MutationObserver(onPageChange).observe(document.body, { childList: true, subtree: true });
     if (window.navigation) window.navigation.addEventListener('currententrychange', sync);

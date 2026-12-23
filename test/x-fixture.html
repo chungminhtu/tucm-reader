@@ -49,7 +49,7 @@
     var words = 'Tiếng Việt ẩn quảng cáo ở Hà Nội ơ ư ế ộ ữ '.split(' '), t = [];
     for (var i = 0; i < it.len; i++) t.push(words[i % words.length]);
     cell.innerHTML = '<div class="divider"><article><div class="row"><div class="avcol"><div data-testid="Tweet-User-Avatar"></div></div><div class="content">' +
-      '<div class="hdr"><div data-testid="User-Name">User ' + it.id + ' <a href="/u/status/' + it.id + '">' + (it.ad ? '' : '<time>1h</time>') + '</a></div><button data-testid="caret" data-act="caret">...</button></div>' +
+      '<div class="hdr"><div data-testid="User-Name"><a href="/u">User ' + it.id + '</a> <a href="/u/status/' + it.id + '">' + (it.ad ? '' : '<time>1h</time>') + '</a></div><button data-testid="caret" data-act="caret">...</button></div>' +
       '<div data-testid="tweetText">' + t.join(' ') + '</div>' + (it.ad ? '<div><span>Được quảng bá</span></div>' : '') + '<div class="media"></div>' +
       '<div class="bar" role="group"><button data-testid="reply" data-act="reply">R</button><button data-testid="retweet" data-act="retweet">T</button><button data-testid="like" data-act="like">' + (window.__state.liked[it.id] ? 'liked' : 'L') + '</button><button data-act="grok">G</button><button data-testid="bookmark" data-act="bookmark">B</button><button data-act="share">S</button></div>' +
       '</div></div></article></div>';
