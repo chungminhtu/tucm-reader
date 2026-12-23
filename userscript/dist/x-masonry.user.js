@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1222.2308
+// @version      2026.1223.0736
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -916,14 +916,31 @@ const chrome = (() => {
   // has it installed, otherwise the closest open serif, Literata (has Vietnamese).
   var FONT_ALIAS = { 'Bookerly': 'Literata' };
 
+  // Weights to ask for (same as FONT_MAP in src/content/main.ts). Without them Google
+  // sends weight 400 only, and the browser fakes the bold ones.
+  var FONT_WEIGHTS = {
+    'Lexend Deca': '100..900', 'Outfit': '100..900', 'Urbanist': '100..900',
+    'Figtree': '300..900', 'Plus Jakarta Sans': '200..800', 'Manrope': '200..800',
+    'Rubik': '300..900', 'Zalando Sans': '200..900', 'Geologica': '100..900',
+    'Readex Pro': '160..700', 'Literata': '200..900', 'DM Sans': '400;500;600;700',
+    'Poppins': '100;200;300;400;500;600;700;800;900',
+  };
+  var fontWanted = '', fontShown = '';
+
   function loadFontLink(family) {
+    if (family === fontWanted) return; // a slider step, not a new font
+    fontWanted = family;
     var id = 'fc-x-font';
     var url = 'https://fonts.googleapis.com/css2?family=' +
-      encodeURIComponent(family).replace(/%20/g, '+') + '&display=swap';
+      encodeURIComponent(family).replace(/%20/g, '+') +
+      (FONT_WEIGHTS[family] ? ':wght@' + FONT_WEIGHTS[family] : '') + '&display=swap';
     chrome.runtime.sendMessage(
       { type: 'FETCH_FONT_CSS', fontUrl: url },
       function (response) {
-        if (chrome.runtime.lastError || !response || !response.success) return;
+        var failed = chrome.runtime.lastError || !response || !response.success;
+        if (family !== fontWanted) return; // another font was chosen meanwhile
+        if (failed) { fontWanted = fontShown; return; } // the next change tries again
+        fontShown = family;
         var style = document.getElementById(id);
         if (!style) {
           style = document.createElement('style');
@@ -945,11 +962,12 @@ const chrome = (() => {
     }
     if (!on) { style.textContent = ''; return; }
     var alias = FONT_ALIAS[s.fontFamily];
-    loadFontLink(alias || s.fontFamily);
+    if (s.fontFamily) loadFontLink(alias || s.fontFamily);
     var fam = "'" + s.fontFamily + "', " + (alias ? "'" + alias + "', " : '') + "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     var textSel = '[data-testid="tweetText"], [data-testid="tweetText"] *';
     style.textContent =
-      'body, body * { font-family: ' + fam + ' !important; }\n' +
+      // No family chosen: keep X's own font.
+      (s.fontFamily ? 'body, body * { font-family: ' + fam + ' !important; }\n' : '') +
       textSel + ' {\n' +
       '  font-size: ' + s.fontSize + 'px !important;\n' +
       '  font-weight: ' + s.fontWeight + ' !important;\n' +
@@ -1034,8 +1052,8 @@ const chrome = (() => {
   const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto' };
   const vi = /^vi/i.test((document.documentElement && document.documentElement.lang) || navigator.language || '');
   const T = vi
-    ? { font: 'Ph\u00f4ng ch\u1eef', size: 'C\u1ee1 ch\u1eef', weight: '\u0110\u1ed9 \u0111\u1eadm', lh: 'Gi\u00e3n d\u00f2ng', cols: 'S\u1ed1 c\u1ed9t', mobile: '\u0110i\u1ec7n tho\u1ea1i', tablet: 'M\u00e1y t\u00ednh b\u1ea3ng', desktop: 'M\u00e1y t\u00ednh', now: '\u0111ang d\u00f9ng', auto: 'T\u1ef1 \u0111\u1ed9ng', close: '\u0110\u00f3ng', title: 'C\u00e0i \u0111\u1eb7t ch\u1eef' }
-    : { font: 'Font', size: 'Font size', weight: 'Weight', lh: 'Line height', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', title: 'Text settings' };
+    ? { font: 'Ph\u00f4ng ch\u1eef', sys: 'M\u1eb7c \u0111\u1ecbnh c\u1ee7a X', size: 'C\u1ee1 ch\u1eef', weight: '\u0110\u1ed9 \u0111\u1eadm', lh: 'Gi\u00e3n d\u00f2ng', cols: 'S\u1ed1 c\u1ed9t', mobile: '\u0110i\u1ec7n tho\u1ea1i', tablet: 'M\u00e1y t\u00ednh b\u1ea3ng', desktop: 'M\u00e1y t\u00ednh', now: '\u0111ang d\u00f9ng', auto: 'T\u1ef1 \u0111\u1ed9ng', close: '\u0110\u00f3ng', title: 'C\u00e0i \u0111\u1eb7t ch\u1eef' }
+    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', title: 'Text settings' };
   function bucket() {
     const w = window.innerWidth;
     if (w < 600) return 'mobile';
@@ -1071,6 +1089,7 @@ const chrome = (() => {
     panel.style.cssText = 'position:fixed;right:12px;bottom:106px;z-index:2147483000;width:min(250px,calc(100vw - 12px));padding:8px;border-radius:12px;background:#16181c;border:1px solid #2f3336;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none';
     const fieldCss = 'padding:6px;border-radius:6px;background:#000;color:#fff;border:1px solid #536471;font-size:14px';
     const sel = el('select', { id: 'xab-font' }); sel.style.cssText = fieldCss;
+    sel.appendChild(el('option', { value: '', textContent: T.sys }));
     FONTS.forEach((f) => sel.appendChild(el('option', { value: f, textContent: f })));
     sel.value = st.fontFamily;
     const size = el('input', { id: 'xab-size', type: 'range', min: 12, max: 28, step: 1, value: st.fontSize });
@@ -1104,6 +1123,7 @@ const chrome = (() => {
       sizeV.textContent = ' ' + v.fontSize + 'px'; lhV.textContent = ' ' + v.lineHeight;
       Object.assign(st, v);
       chrome.storage.local.set(v);
+      showStatus();
     };
     [sel, size, wt, lh].forEach((i) => i.addEventListener('input', change));
     window.addEventListener('resize', markBucket);
@@ -1114,7 +1134,7 @@ const chrome = (() => {
     fst.style.cssText = 'font:11px system-ui,sans-serif;color:#8b98a5;margin:2px 0 4px;word-break:break-word';
     const showStatus = () => {
       const f = chrome.fontStatus;
-      if (!f) { fst.textContent = ''; return; }
+      if (!f || !sel.value) { fst.textContent = ''; return; }
       const fam = decodeURIComponent((/family=([^&:]+)/.exec(f.url) || [])[1] || '').replace(/\+/g, ' ');
       fst.textContent = f.ok ? (vi ? '\u0110\u00e3 t\u1ea3i ph\u00f4ng: ' : 'Font loaded: ') + fam : (vi ? 'L\u1ed7i t\u1ea3i ph\u00f4ng ' : 'Font load error ') + fam + ': ' + f.error;
       fst.style.color = f.ok ? '#00ba7c' : '#f4212e';

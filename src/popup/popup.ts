@@ -108,7 +108,7 @@ function createControlRow(
 }
 
 function createFontSelect(currentFont: string): string {
-  const options = FONTS.map(
+  const options = `<option value="" ${currentFont ? '' : 'selected'}>Site default</option>` + FONTS.map(
     (font) => `<option value="${font}" ${font === currentFont ? 'selected' : ''}>${font}</option>`
   ).join('')
   return `

@@ -1,68 +1,39 @@
 // Background service worker - fetches Google Fonts CSS and converts font URLs to data URIs to bypass CSP
 
-async function convertFontUrlsToDataUris(css: string): Promise<string> {
-  try {
-    // Find all font file URLs in the CSS (woff2 files)
-    const fontUrlRegex = /url\(([^)]+\.woff2[^)]*)\)/g;
-    const fontUrls: string[] = [];
-    let match;
+// Google puts the Latin blocks last, so drop the scripts we do not read instead of
+// taking the first few files.
+const KEEP_SUBSETS = new Set(['latin', 'latin-ext', 'vietnamese']);
 
-    while ((match = fontUrlRegex.exec(css)) !== null) {
-      const url = match[1].replace(/['"]/g, '');
-      if (!fontUrls.includes(url)) {
-        fontUrls.push(url);
-      }
-    }
+function keepSubsets(css: string): string {
+  const blocks = [...css.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*(@font-face\s*\{[^}]*\})/g)]
+    .filter((m) => KEEP_SUBSETS.has(m[1]))
+    .map((m) => m[2]);
+  return blocks.length ? blocks.join('\n') : css;
+}
 
-    if (fontUrls.length === 0) {
-      return css;
-    }
-
-    // Fetch each font file and convert to data URI (limit to first 5 to avoid timeout)
-    const replacements: Array<{ original: string; dataUri: string }> = [];
-    const urlsToProcess = fontUrls.slice(0, 5); // Limit to avoid timeout
-
-    for (const fontUrl of urlsToProcess) {
-      try {
-        const response = await fetch(fontUrl);
-        if (!response.ok) {
-          continue;
-        }
-
-        const blob = await response.blob();
-        const reader = new FileReader();
-
-        const dataUri = await new Promise<string>((resolve, reject) => {
-          const timeout = setTimeout(() => reject(new Error('FileReader timeout')), 5000);
-          reader.onloadend = () => {
-            clearTimeout(timeout);
-            resolve(reader.result as string);
-          };
-          reader.onerror = () => {
-            clearTimeout(timeout);
-            reject(new Error('FileReader error'));
-          };
-          reader.readAsDataURL(blob);
-        });
-
-        replacements.push({ original: fontUrl, dataUri });
-      } catch {
-        // Skip fonts that fail to convert; the original URL stays in the CSS
-      }
-    }
-
-    // Replace URLs in CSS with data URIs
-    let modifiedCss = css;
-    replacements.forEach(({ original, dataUri }) => {
-      // Escape special regex characters in URL
-      const escapedUrl = original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      modifiedCss = modifiedCss.replace(new RegExp(escapedUrl, 'g'), dataUri);
-    });
-
-    return modifiedCss;
-  } catch {
-    return css; // Return original CSS if conversion fails
+async function toDataUri(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Font file failed: ${response.status}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   }
+  return `data:font/woff2;base64,${btoa(binary)}`;
+}
+
+async function convertFontUrlsToDataUris(css: string): Promise<string> {
+  let result = keepSubsets(css);
+  const urls = [...new Set([...result.matchAll(/url\((https:[^)]+\.woff2)\)/g)].map((m) => m[1]))];
+  await Promise.all(urls.map(async (url) => {
+    try {
+      const data = await toDataUri(url);
+      result = result.split(url).join(data);
+    } catch {
+      // The original URL stays in the CSS
+    }
+  }));
+  return result;
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

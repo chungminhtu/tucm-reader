@@ -12,15 +12,19 @@ const script = fs.readFileSync(process.env.USERSCRIPT || path.join(root, 'usersc
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://*.twimg.com; " +
   "font-src 'self' https://*.twimg.com; connect-src 'self' https://*.twimg.com https://*.x.com; img-src 'self' data: blob: https://*.twimg.com";
 
+// Own folder first: other projects' Playwright installs clean the shared one. Fill it with
+//   PLAYWRIGHT_BROWSERS_PATH=~/.cache/tucm-browsers node <playwright>/cli.js install chromium ffmpeg
 export function chromePath() {
   if (process.env.XAB_CHROME) return process.env.XAB_CHROME;
-  const base = path.join(os.homedir(), 'Library/Caches/ms-playwright');
-  const dirs = fs.readdirSync(base).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => b.slice(9) - a.slice(9));
-  for (const d of dirs) {
-    const p = path.join(base, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-    if (fs.existsSync(p)) return p;
+  for (const base of ['.cache/tucm-browsers', 'Library/Caches/ms-playwright'].map((d) => path.join(os.homedir(), d))) {
+    if (!fs.existsSync(base)) continue;
+    const dirs = fs.readdirSync(base).filter((d) => /^chromium-\d+$/.test(d)).sort((a, b) => b.slice(9) - a.slice(9));
+    for (const d of dirs) {
+      const p = path.join(base, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+      if (fs.existsSync(p)) return p;
+    }
   }
-  throw new Error('no Chrome for Testing; set XAB_CHROME');
+  throw new Error('no Chrome for Testing: see the comment above, or set XAB_CHROME');
 }
 export const launch = () => chromium.launch({ headless: true, executablePath: chromePath() });
 

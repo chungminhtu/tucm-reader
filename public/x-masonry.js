@@ -557,14 +557,31 @@
   // has it installed, otherwise the closest open serif, Literata (has Vietnamese).
   var FONT_ALIAS = { 'Bookerly': 'Literata' };
 
+  // Weights to ask for (same as FONT_MAP in src/content/main.ts). Without them Google
+  // sends weight 400 only, and the browser fakes the bold ones.
+  var FONT_WEIGHTS = {
+    'Lexend Deca': '100..900', 'Outfit': '100..900', 'Urbanist': '100..900',
+    'Figtree': '300..900', 'Plus Jakarta Sans': '200..800', 'Manrope': '200..800',
+    'Rubik': '300..900', 'Zalando Sans': '200..900', 'Geologica': '100..900',
+    'Readex Pro': '160..700', 'Literata': '200..900', 'DM Sans': '400;500;600;700',
+    'Poppins': '100;200;300;400;500;600;700;800;900',
+  };
+  var fontWanted = '', fontShown = '';
+
   function loadFontLink(family) {
+    if (family === fontWanted) return; // a slider step, not a new font
+    fontWanted = family;
     var id = 'fc-x-font';
     var url = 'https://fonts.googleapis.com/css2?family=' +
-      encodeURIComponent(family).replace(/%20/g, '+') + '&display=swap';
+      encodeURIComponent(family).replace(/%20/g, '+') +
+      (FONT_WEIGHTS[family] ? ':wght@' + FONT_WEIGHTS[family] : '') + '&display=swap';
     chrome.runtime.sendMessage(
       { type: 'FETCH_FONT_CSS', fontUrl: url },
       function (response) {
-        if (chrome.runtime.lastError || !response || !response.success) return;
+        var failed = chrome.runtime.lastError || !response || !response.success;
+        if (family !== fontWanted) return; // another font was chosen meanwhile
+        if (failed) { fontWanted = fontShown; return; } // the next change tries again
+        fontShown = family;
         var style = document.getElementById(id);
         if (!style) {
           style = document.createElement('style');
@@ -586,11 +603,12 @@
     }
     if (!on) { style.textContent = ''; return; }
     var alias = FONT_ALIAS[s.fontFamily];
-    loadFontLink(alias || s.fontFamily);
+    if (s.fontFamily) loadFontLink(alias || s.fontFamily);
     var fam = "'" + s.fontFamily + "', " + (alias ? "'" + alias + "', " : '') + "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     var textSel = '[data-testid="tweetText"], [data-testid="tweetText"] *';
     style.textContent =
-      'body, body * { font-family: ' + fam + ' !important; }\n' +
+      // No family chosen: keep X's own font.
+      (s.fontFamily ? 'body, body * { font-family: ' + fam + ' !important; }\n' : '') +
       textSel + ' {\n' +
       '  font-size: ' + s.fontSize + 'px !important;\n' +
       '  font-weight: ' + s.fontWeight + ' !important;\n' +

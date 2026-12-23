@@ -7,8 +7,8 @@
   const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto' };
   const vi = /^vi/i.test((document.documentElement && document.documentElement.lang) || navigator.language || '');
   const T = vi
-    ? { font: 'Phông chữ', size: 'Cỡ chữ', weight: 'Độ đậm', lh: 'Giãn dòng', cols: 'Số cột', mobile: 'Điện thoại', tablet: 'Máy tính bảng', desktop: 'Máy tính', now: 'đang dùng', auto: 'Tự động', close: 'Đóng', title: 'Cài đặt chữ' }
-    : { font: 'Font', size: 'Font size', weight: 'Weight', lh: 'Line height', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', title: 'Text settings' };
+    ? { font: 'Phông chữ', sys: 'Mặc định của X', size: 'Cỡ chữ', weight: 'Độ đậm', lh: 'Giãn dòng', cols: 'Số cột', mobile: 'Điện thoại', tablet: 'Máy tính bảng', desktop: 'Máy tính', now: 'đang dùng', auto: 'Tự động', close: 'Đóng', title: 'Cài đặt chữ' }
+    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', title: 'Text settings' };
   function bucket() {
     const w = window.innerWidth;
     if (w < 600) return 'mobile';
@@ -44,6 +44,7 @@
     panel.style.cssText = 'position:fixed;right:12px;bottom:106px;z-index:2147483000;width:min(250px,calc(100vw - 12px));padding:8px;border-radius:12px;background:#16181c;border:1px solid #2f3336;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none';
     const fieldCss = 'padding:6px;border-radius:6px;background:#000;color:#fff;border:1px solid #536471;font-size:14px';
     const sel = el('select', { id: 'xab-font' }); sel.style.cssText = fieldCss;
+    sel.appendChild(el('option', { value: '', textContent: T.sys }));
     FONTS.forEach((f) => sel.appendChild(el('option', { value: f, textContent: f })));
     sel.value = st.fontFamily;
     const size = el('input', { id: 'xab-size', type: 'range', min: 12, max: 28, step: 1, value: st.fontSize });
@@ -77,6 +78,7 @@
       sizeV.textContent = ' ' + v.fontSize + 'px'; lhV.textContent = ' ' + v.lineHeight;
       Object.assign(st, v);
       chrome.storage.local.set(v);
+      showStatus();
     };
     [sel, size, wt, lh].forEach((i) => i.addEventListener('input', change));
     window.addEventListener('resize', markBucket);
@@ -87,7 +89,7 @@
     fst.style.cssText = 'font:11px system-ui,sans-serif;color:#8b98a5;margin:2px 0 4px;word-break:break-word';
     const showStatus = () => {
       const f = chrome.fontStatus;
-      if (!f) { fst.textContent = ''; return; }
+      if (!f || !sel.value) { fst.textContent = ''; return; }
       const fam = decodeURIComponent((/family=([^&:]+)/.exec(f.url) || [])[1] || '').replace(/\+/g, ' ');
       fst.textContent = f.ok ? (vi ? 'Đã tải phông: ' : 'Font loaded: ') + fam : (vi ? 'Lỗi tải phông ' : 'Font load error ') + fam + ': ' + f.error;
       fst.style.color = f.ok ? '#00ba7c' : '#f4212e';

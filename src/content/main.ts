@@ -208,6 +208,7 @@ function applyTypography(settings: FontSettings): void {
   }
 
   clearTypography();
+  if (!settings.fontFamily) return; // "Site default"
 
   // Exclude icon-font elements so we don't clobber ligature/glyph fonts
   // (Material Icons, Font Awesome, Bootstrap Icons, etc). Pseudo-elements
