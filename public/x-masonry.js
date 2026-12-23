@@ -403,6 +403,8 @@
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
     var on = !gridOff && isHome(), root = document.documentElement;
+    // A post or article page: x.css hides both side bars, X's own page stays as it is.
+    root.classList.toggle('fc-read', /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
     if (on !== root.classList.contains('fc-home')) {
       // Set before X renders the list, so its first measurement is already right.
       root.classList.toggle('fc-home', on);
@@ -591,7 +593,7 @@
     if (gridToggleBtn) gridToggleBtn.style.display = isHome() ? '' : 'none';
     if (layoutBtn) layoutBtn.style.display = host ? '' : 'none';
     // Ask the rail itself, not the window width or BottomBar: those hid the button on real X.
-    if (navToggleBtn) navToggleBtn.style.display = (navHidden ? document.querySelector('header[role="banner"]') : navWidth() > 0) ? '' : 'none';
+    if (navToggleBtn) navToggleBtn.style.display = (navHidden ? document.querySelector('html:not(.fc-read) header[role="banner"]') : navWidth() > 0) ? '' : 'none';
   }
 
   // ---- Typography ----------------------------------------------------------

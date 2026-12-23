@@ -204,6 +204,23 @@ await run('sidebarButtonShown', desktop, async (page) => {
   return { withBottomBar, narrow, pass: withBottomBar && narrow };
 });
 
+// A post or article page: both side bars gone, X's own column same width, centred.
+await run('readPage', { viewport: { width: 1680, height: 900 } }, async (page) => {
+  const geom = () => page.evaluate(() => {
+    const c = document.querySelector('[data-testid="primaryColumn"]').getBoundingClientRect(), w = (s) => document.querySelector(s).offsetWidth;
+    return { off: Math.abs(c.left - (document.documentElement.clientWidth - c.width) / 2) <= 1, w: c.width, nav: w('header[role="banner"]'), side: w('[data-testid="sidebarColumn"]'), over: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  });
+  const ok = (g) => g.off && g.w === 600 && !g.nav && !g.side && !g.over, r = {};
+  const link = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-fc-host] article a[href]')].find((x) => x.getBoundingClientRect().top > 100).getBoundingClientRect(); return { x: e.left + 5, y: e.top + 5 }; });
+  await page.mouse.click(link.x, link.y); await page.waitForTimeout(500); r.post = await geom();
+  await page.goBack(); await page.waitForTimeout(1200);
+  r.home = await page.evaluate(() => ({ nav: document.querySelector('header[role="banner"]').offsetWidth, read: document.documentElement.classList.contains('fc-read') }));
+  await page.goto('https://x.com/u/article/2000'); await page.waitForTimeout(800); r.article = await geom();
+  await page.setViewportSize({ width: 700, height: 900 }); await page.waitForTimeout(500); r.narrow = await geom();
+  await page.goto('https://x.com/u'); await page.waitForTimeout(800); r.profile = await geom();
+  return { ...r, pass: ok(r.post) && ok(r.article) && ok(r.narrow) && r.home.nav > 0 && !r.home.read && r.profile.nav > 0 };
+});
+
 await run('gridOff', desktop, async (page) => {
   await page.click('#fc-gridtoggle'); await page.waitForTimeout(600);
   const off = () => page.evaluate(() => ({ host: !!document.querySelector('[data-fc-host]'), w: document.querySelector('[data-testid="cellInnerDiv"]').offsetWidth, vars: document.querySelectorAll('[style*="--fc-y"]').length, side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth }));

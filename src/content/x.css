@@ -13,6 +13,24 @@ html.fc-home [data-fc-composer] {
 html.fc-nav-off header[role="banner"] {
   display: none !important;
 }
+/* Post or article page: no side bars, X's own column in the middle. */
+@media (min-width: 600px) {
+  html.fc-read header[role="banner"],
+  html.fc-read [data-testid="sidebarColumn"] {
+    display: none !important;
+  }
+  html.fc-read main[role="main"] {
+    align-items: stretch !important;
+  }
+  /* The wrappers around the column, never anything inside it. */
+  html.fc-read main[role="main"] div:not([data-testid="primaryColumn"], [data-testid="primaryColumn"] *) {
+    width: 100% !important;
+    max-width: none !important;
+  }
+  html.fc-read [data-testid="primaryColumn"] {
+    margin: 0 auto !important;
+  }
+}
 html.fc-home [data-testid="sidebarColumn"] {
   display: none !important;
 }
