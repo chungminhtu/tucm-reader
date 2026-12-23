@@ -57,8 +57,16 @@ export default defineManifest({
   permissions: [
     'storage',
     'tabs',
+    'declarativeNetRequestWithHostAccess',
   ],
+  // X sends "X-Frame-Options: deny" to a logged-in frame. For X's own frames only,
+  // set it to SAMEORIGIN, so the post dialog can hold X's page; other sites stay refused.
+  declarative_net_request: {
+    rule_resources: [{ id: 'x_frame', enabled: true, path: 'x-frame-rules.json' }],
+  },
   host_permissions: [
+    'https://x.com/*',
+    'https://twitter.com/*',
     'https://fonts.googleapis.com/*',
     'https://fonts.gstatic.com/*',
     // Self-update button (popup -> update.html): version + file list on the dist server.

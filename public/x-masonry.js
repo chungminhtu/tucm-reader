@@ -411,11 +411,25 @@
   function applyNavHidden() {
     document.documentElement.classList.toggle('fc-nav-off', navHidden);
   }
+  // An X Article is open (its own page, or inside its post's page): x.css gives it three
+  // times X's column. Marks the wrappers between the text and the column.
+  var ARTICLE = '[data-testid="twitterArticleRichTextView"], [data-testid="longformRichTextComponent"], [data-testid="twitterArticleReadView"]';
+  function tagArticle(read) {
+    var col = read && document.querySelector('[data-testid="primaryColumn"]');
+    var found = col ? col.querySelectorAll(ARTICLE) : [];
+    var on = found.length > 0 || (!!col && /^\/\w+\/article\/\d+/.test(location.pathname));
+    document.documentElement.classList.toggle('fc-article', on);
+    if (inDialog) window.frameElement.closest('dialog').classList.toggle('fc-article', on);
+    for (var i = 0; i < found.length; i++) {
+      for (var n = found[i]; n && n !== col && !n.hasAttribute('data-fc-article'); n = n.parentElement) n.setAttribute('data-fc-article', '');
+    }
+  }
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
     var on = !inDialog && !gridOff && isHome(), root = document.documentElement;
     // A post or article page: x.css hides both side bars, X's own page stays as it is.
     root.classList.toggle('fc-read', inDialog || /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
+    tagArticle(root.classList.contains('fc-read'));
     if (on !== root.classList.contains('fc-home')) {
       // Set before X renders the list, so its first measurement is already right.
       root.classList.toggle('fc-home', on);

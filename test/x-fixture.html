@@ -50,7 +50,7 @@
     for (var i = 0; i < it.len; i++) t.push(words[i % words.length]);
     cell.innerHTML = '<div class="divider"><article><div class="row"><div class="avcol"><div data-testid="Tweet-User-Avatar"></div></div><div class="content">' +
       '<div class="hdr"><div data-testid="User-Name"><a href="/u">User ' + it.id + '</a> <a href="/u/status/' + it.id + '">' + (it.ad ? '' : '<time>1h</time>') + '</a></div><button data-testid="caret" data-act="caret">...</button></div>' +
-      '<div data-testid="tweetText">' + t.join(' ') + '</div>' + (it.ad ? '<div><span>Được quảng bá</span></div>' : '') + '<div class="media"></div>' +
+      '<div data-testid="tweetText">' + t.join(' ') + '</div>' + (it.ad ? '<div><span>Được quảng bá</span></div>' : '') + (it.id === '1003' ? '<div role="link" id="card"><div data-testid="article-cover-image" style="height:80px;background:#cfd9de"></div><div>Article title</div></div>' : '') + '<div class="media"></div>' +
       '<div class="bar" role="group"><button data-testid="reply" data-act="reply">R</button><button data-testid="retweet" data-act="retweet">T</button><button data-testid="like" data-act="like">' + (window.__state.liked[it.id] ? 'liked' : 'L') + '</button><button data-act="grok">G</button><button data-testid="bookmark" data-act="bookmark">B</button><button data-act="share">S</button></div>' +
       '</div></div></article></div>';
     if (it.img) setTimeout(function () { var m = cell.querySelector('.media'); if (m) m.style.cssText = 'height:' + it.img + 'px;background:#cfd9de'; }, 150); // late media
@@ -95,7 +95,7 @@
       if (list) return;
       page.innerHTML = '<div><div role="tablist"><button role="tab">For you</button><button role="tab">Following</button></div></div><div><div><div id="composer" style="height:116px"><div style="display:flex"><div data-testid="composerAvatar" style="width:40px;height:40px;flex:none"></div><div><div data-testid="tweetTextarea_0">Chuyen gi dang xay ra?</div><div data-testid="toolBar"><nav><div role="tablist"></div></nav><button data-testid="PostButton">Post</button></div></div></div></div></div></div><section><div><div></div></div></section>';
       list = page.querySelector('section > div > div'); cells.clear(); list.style.minHeight = '99999px'; scrollTo(0, saved); render(); scrollTo(0, saved);
-    } else { saved = scrollY; list = null; cells.clear(); page.innerHTML = '<article id="thread">Thread ' + location.pathname + '</article>'; scrollTo(0, 0); }
+    } else { saved = scrollY; list = null; cells.clear(); page.innerHTML = '<article id="thread">Thread ' + location.pathname + (/\/article\/|\/status\/1003$/.test(location.pathname) ? '<div style="max-width:598px"><div data-testid="twitterArticleReadView" style="width:560px"><div data-testid="twitterArticleRichTextView" style="max-width:560px">' + 'Long article text. '.repeat(200) + '</div></div></div>' : '') + '</article>'; scrollTo(0, 0); }
   }
   document.getElementById('react-root').addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'), a = e.target.closest('a[href]');

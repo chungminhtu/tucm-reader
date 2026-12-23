@@ -1,31 +1,56 @@
 // Opens a post in a dialog over the page (shared: extension + userscript).
-// The dialog holds X's OWN post page in a same-origin frame (X allows it:
-// X-Frame-Options SAMEORIGIN, frame-src 'self'), so every button in it is X's.
+// The dialog holds X's OWN post page in a same-origin frame, so every button in it
+// is X's. Logged in, X answers a frame with X-Frame-Options: deny; the extension sets
+// it to SAMEORIGIN (x-frame-rules.json). A userscript cannot: there the post opens in
+// the page itself, without a reload.
 // Inside the frame x-masonry.js sets html.fc-read, which hides both side bars.
 (function () {
   'use strict';
   if (window.top !== window) return;
   var MIN_WIDTH = 700; // below this X's own full page is already the best view
+  var POST = /^\/\w+\/(status|article)\/\d+\/?$/;
   var dlg = null, backKey = null;
+  var refused = false; // X refused the frame: leave the next clicks to X
 
   // The post's address when this click means "open the post", else ''.
   function postUrl(e) {
-    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return '';
+    if (refused || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return '';
     if (document.documentElement.clientWidth < MIN_WIDTH || document.documentElement.classList.contains('fc-read')) return '';
     var t = e.target.closest ? e.target : e.target.parentElement;
     var post = t && t.closest('[data-testid="cellInnerDiv"] article');
     if (!post) return '';
     var a = t.closest('a[href]');
-    if (a && !/^\/\w+\/(status|article)\/\d+\/?$/.test(a.pathname)) return ''; // profile / external / quote links keep X's click
+    if (a && !POST.test(a.pathname)) return ''; // profile / external / quote links keep X's click
     if (!a) {
       if (String(getSelection())) return '';
       // Buttons, media and quoted posts keep X's own click.
       var own = t.closest('button, [role="button"], [role="group"], [role="link"], [role="menuitem"], input, video, [data-testid="tweetPhoto"], [data-testid="videoPlayer"]');
-      if (own && post.contains(own)) return '';
+      if (own && post.contains(own) && !inArticleCard(post, t)) return '';
       // Any status/article link inside the post (time, text wrapper, hidden anchor).
-      a = post.querySelector('a[href*="/status/"], a[href*="/article/"]');
+      a = [].find.call(post.querySelectorAll('a[href*="/status/"], a[href*="/article/"]'), function (l) { return POST.test(l.pathname); });
     }
-    return a && a.origin === location.origin && /^\/\w+\/(status|article)\/\d+\/?$/.test(a.pathname) ? a.href : '';
+    return a && a.origin === location.origin && POST.test(a.pathname) ? a.href : '';
+  }
+
+  // The post's own X Article card (cover, title): it is a role="link" without an address.
+  // A quoted article has its author's name inside and keeps X's click.
+  function inArticleCard(post, t) {
+    var cover = post.querySelector('[data-testid="article-cover-image"]');
+    var card = cover && (cover.closest('[role="link"]') || cover);
+    return !!card && post.contains(card) && card.contains(t) && !t.closest('button, [role="button"]') && !card.querySelector('[data-testid="User-Name"]');
+  }
+
+  // No dialog: let X's router show the post in this page (no reload). The dialog's own
+  // history entry becomes the post, so Back returns to the feed.
+  function openInPage(d, url) {
+    var cell = document.querySelector('[data-testid="cellInnerDiv"]');
+    dlg = null; backKey = null; // before popstate, which our own listener would swallow
+    d.close();
+    history.replaceState({}, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    setTimeout(function () { // the router did nothing: the feed is still on screen
+      if (location.href === url && cell && cell.isConnected && cell.getClientRects().length) location.reload();
+    }, 3000);
   }
 
   function close() { if (dlg) dlg.close(); }
@@ -39,10 +64,8 @@
     x.addEventListener('click', close);
     var f = document.createElement('iframe');
     f.id = 'fc-dialog-frame';
-    // X serves X-Frame-Options: DENY to logged-in frame requests (browser console:
-    // "Refused to display ... in a frame"). Detect it on load/error and fall back
-    // to the full page at once instead of sitting on a blank dialog.
-    var blocked = function () { if (dlg === d) { close(); location.assign(url); } };
+    // A refused frame has no document we can read.
+    var blocked = function () { if (dlg === d) { refused = true; openInPage(d, url); } };
     f.addEventListener('error', blocked);
     f.addEventListener('load', function () {
       var doc = null; try { doc = f.contentDocument; } catch (e) { /* cross-origin */ }
@@ -54,11 +77,8 @@
     d.addEventListener('close', function () { d.remove(); if (dlg === d) dlg = null; });
     document.body.append(d);
     d.showModal();
-    // Show the frame once X has drawn the post without its side bars. If X never
-    // draws it in a frame, open the full page instead of leaving an empty dialog.
     // Show once the post is drawn; if X draws in the frame but slowly, show the
-    // frame anyway after 4 s instead of reloading the whole page. Only a frame
-    // X refuses (no accessible document at all) falls back to the full page.
+    // frame anyway after 4 s. Nothing after 12 s: open the post in the page.
     var until = Date.now() + 12000, showAt = Date.now() + 4000;
     var timer = setInterval(function () {
       var doc = null;
@@ -66,7 +86,7 @@
       var ready = doc && doc.querySelector('html.fc-read [data-testid="primaryColumn"] article');
       if (ready || (doc && Date.now() > showAt)) f.style.opacity = 1;
       if (ready || dlg !== d) clearInterval(timer);
-      else if (Date.now() > until) { clearInterval(timer); location.assign(url); }
+      else if (Date.now() > until) { clearInterval(timer); openInPage(d, url); }
     }, 100);
     // Browser Back closes the dialog instead of leaving the feed. One entry is
     // enough: it is used again while it is still the current one.
