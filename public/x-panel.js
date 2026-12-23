@@ -33,9 +33,9 @@
   }
   // One column select per device size (same keys and ranges as the extension popup).
   const COL_BUCKETS = [
-    { b: 'mobile', range: '<600px', opts: [1, 2, 3] },
-    { b: 'tablet', range: '600-1200px', opts: [1, 2, 3, 4] },
-    { b: 'desktop', range: '>1200px', opts: ['auto', 1, 2, 3, 4, 5, 6] },
+    { b: 'mobile', range: '<600px', opts: [1, 2, 3, 4] },
+    { b: 'tablet', range: '600-1200px', opts: [1, 2, 3, 4, 5, 6] },
+    { b: 'desktop', range: '>1200px', opts: ['auto', 1, 2, 3, 4, 5, 6, 7, 8] },
   ];
   // Build once: listeners and the menu command must not accumulate on reopen.
   // fill(values) puts stored values into the existing controls, adding a missing

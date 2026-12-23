@@ -16,7 +16,7 @@
 // loads more at the right time, using the page's own scroll.
 //
 // Column count comes from chrome.storage (xColsMobile 1-3 / xColsTablet 1-4 /
-// xColsDesktop 'auto'|1-6). One column = X's own layout, only styled by x.css.
+// xColsDesktop 'auto'|1-8). One column = X's own layout, only styled by x.css.
 // TOGGLES: layout (masonry <-> rows, xLayout) and grid on/off (xGridOff).
 (function () {
   'use strict';
@@ -65,16 +65,18 @@
   }
   function colCount() {
     var iw = viewWidth();
-    if (iw < 600) return clampInt(xColsMobile, 1, 3, 1);
-    if (iw <= 1200) return clampInt(xColsTablet, 1, 4, 2);
+    if (iw < 600) return clampInt(xColsMobile, 1, 4, 1);
+    if (iw <= 1200) return clampInt(xColsTablet, 1, 6, 2);
     if (xColsDesktop === 'auto') {
       var w = iw - navWidth(); // full width MINUS the left nav
+      if (w > 2400) return 8;
+      if (w > 2000) return 6;
       if (w > 1600) return 4;
       if (w > 1200) return 3;
       if (w > 800) return 2;
       return 1;
     }
-    return clampInt(xColsDesktop, 1, 6, 3);
+    return clampInt(xColsDesktop, 1, 8, 3);
   }
   var gridOff = false;
   var layoutMode = 'masonry'; // 'masonry' (staggered columns) | 'rows' (aligned rows)
@@ -447,7 +449,8 @@
     rows: [[2, 2, 7, 7], [11, 2, 7, 7], [2, 11, 7, 7], [11, 11, 7, 7]],
     grid: [[2, 3, 4, 14], [8, 3, 4, 14], [14, 3, 4, 14]],
     feed: [[2, 3, 16, 3], [2, 8.5, 16, 3], [2, 14, 16, 3]],
-    nav: [[2, 2, 4, 16], [9, 2, 9, 16]],
+    navShow: 'M12 4l-6 6 6 6',
+    navHide: 'M8 4l6 6-6 6',
     // Circular arrow (SVG path, not rects).
     reload: 'M10 3a7 7 0 1 0 7 7h-2.2a4.8 4.8 0 1 1-1.4-3.4L11 9h6V3l-2.1 2.1A7 7 0 0 0 10 3z'
   };
@@ -460,7 +463,9 @@
     svg.setAttribute('aria-hidden', 'true');
     if (typeof ICONS[name] === 'string') {
       var pth = document.createElementNS(NS, 'path');
-      pth.setAttribute('d', ICONS[name]); pth.setAttribute('fill', 'currentColor');
+      pth.setAttribute('d', ICONS[name]);
+      if (name.indexOf('nav') === 0) { pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', 'currentColor'); pth.setAttribute('stroke-width', '2.4'); pth.setAttribute('stroke-linecap', 'round'); pth.setAttribute('stroke-linejoin', 'round'); }
+      else pth.setAttribute('fill', 'currentColor');
       svg.appendChild(pth);
     } else ICONS[name].forEach(function (r) {
       var e = document.createElementNS(NS, 'rect');
@@ -560,7 +565,7 @@
 
   // ---- Left nav on/off (fc-navtoggle) --------------------------------------
   function updateNavToggleBtn() {
-    if (navToggleBtn) setIcon(navToggleBtn, 'nav', navHidden ? 'Show left sidebar' : 'Hide left sidebar');
+    if (navToggleBtn) setIcon(navToggleBtn, navHidden ? 'navShow' : 'navHide', navHidden ? 'Show left sidebar' : 'Hide left sidebar');
   }
   function ensureNavToggleBtn() {
     if (navToggleBtn) return;
@@ -693,10 +698,10 @@
 
   function applyColPrefs(res) {
     if (!res) return;
-    xColsMobile = clampInt(res.xColsMobile, 1, 3, 1);
-    xColsTablet = clampInt(res.xColsTablet, 1, 4, 2);
+    xColsMobile = clampInt(res.xColsMobile, 1, 4, 1);
+    xColsTablet = clampInt(res.xColsTablet, 1, 6, 2);
     if (res.xColsDesktop === 'auto') xColsDesktop = 'auto';
-    else xColsDesktop = clampInt(res.xColsDesktop, 1, 6, 'auto');
+    else xColsDesktop = clampInt(res.xColsDesktop, 1, 8, 'auto');
   }
   function loadGridPrefs() {
     try {

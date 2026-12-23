@@ -172,9 +172,9 @@ function setTypographyControlsEnabled(enabled: boolean): void {
 // X masonry column count per screen bucket (read by public/x-masonry.js:
 // innerWidth < 600 = mobile, 600..1200 = tablet, > 1200 = desktop).
 const X_COLS = [
-  { key: 'xColsMobile', label: 'Mobile', range: '<600px', options: ['1', '2', '3'], def: '1' },
-  { key: 'xColsTablet', label: 'Tablet', range: '600-1200px', options: ['1', '2', '3', '4'], def: '2' },
-  { key: 'xColsDesktop', label: 'Desktop', range: '>1200px', options: ['auto', '1', '2', '3', '4', '5', '6'], def: 'auto' },
+  { key: 'xColsMobile', label: 'Mobile', range: '<600px', options: ['1', '2', '3', '4'], def: '1' },
+  { key: 'xColsTablet', label: 'Tablet', range: '600-1200px', options: ['1', '2', '3', '4', '5', '6'], def: '2' },
+  { key: 'xColsDesktop', label: 'Desktop', range: '>1200px', options: ['auto', '1', '2', '3', '4', '5', '6', '7', '8'], def: 'auto' },
 ]
 
 function initXCols(): void {

@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1223.1143
+// @version      2026.1223.1504
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -374,7 +374,7 @@ const chrome = (() => {
 // loads more at the right time, using the page's own scroll.
 //
 // Column count comes from chrome.storage (xColsMobile 1-3 / xColsTablet 1-4 /
-// xColsDesktop 'auto'|1-6). One column = X's own layout, only styled by x.css.
+// xColsDesktop 'auto'|1-8). One column = X's own layout, only styled by x.css.
 // TOGGLES: layout (masonry <-> rows, xLayout) and grid on/off (xGridOff).
 (function () {
   'use strict';
@@ -423,16 +423,18 @@ const chrome = (() => {
   }
   function colCount() {
     var iw = viewWidth();
-    if (iw < 600) return clampInt(xColsMobile, 1, 3, 1);
-    if (iw <= 1200) return clampInt(xColsTablet, 1, 4, 2);
+    if (iw < 600) return clampInt(xColsMobile, 1, 4, 1);
+    if (iw <= 1200) return clampInt(xColsTablet, 1, 6, 2);
     if (xColsDesktop === 'auto') {
       var w = iw - navWidth(); // full width MINUS the left nav
+      if (w > 2400) return 8;
+      if (w > 2000) return 6;
       if (w > 1600) return 4;
       if (w > 1200) return 3;
       if (w > 800) return 2;
       return 1;
     }
-    return clampInt(xColsDesktop, 1, 6, 3);
+    return clampInt(xColsDesktop, 1, 8, 3);
   }
   var gridOff = false;
   var layoutMode = 'masonry'; // 'masonry' (staggered columns) | 'rows' (aligned rows)
@@ -805,7 +807,8 @@ const chrome = (() => {
     rows: [[2, 2, 7, 7], [11, 2, 7, 7], [2, 11, 7, 7], [11, 11, 7, 7]],
     grid: [[2, 3, 4, 14], [8, 3, 4, 14], [14, 3, 4, 14]],
     feed: [[2, 3, 16, 3], [2, 8.5, 16, 3], [2, 14, 16, 3]],
-    nav: [[2, 2, 4, 16], [9, 2, 9, 16]],
+    navShow: 'M12 4l-6 6 6 6',
+    navHide: 'M8 4l6 6-6 6',
     // Circular arrow (SVG path, not rects).
     reload: 'M10 3a7 7 0 1 0 7 7h-2.2a4.8 4.8 0 1 1-1.4-3.4L11 9h6V3l-2.1 2.1A7 7 0 0 0 10 3z'
   };
@@ -818,7 +821,9 @@ const chrome = (() => {
     svg.setAttribute('aria-hidden', 'true');
     if (typeof ICONS[name] === 'string') {
       var pth = document.createElementNS(NS, 'path');
-      pth.setAttribute('d', ICONS[name]); pth.setAttribute('fill', 'currentColor');
+      pth.setAttribute('d', ICONS[name]);
+      if (name.indexOf('nav') === 0) { pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', 'currentColor'); pth.setAttribute('stroke-width', '2.4'); pth.setAttribute('stroke-linecap', 'round'); pth.setAttribute('stroke-linejoin', 'round'); }
+      else pth.setAttribute('fill', 'currentColor');
       svg.appendChild(pth);
     } else ICONS[name].forEach(function (r) {
       var e = document.createElementNS(NS, 'rect');
@@ -918,7 +923,7 @@ const chrome = (() => {
 
   // ---- Left nav on/off (fc-navtoggle) --------------------------------------
   function updateNavToggleBtn() {
-    if (navToggleBtn) setIcon(navToggleBtn, 'nav', navHidden ? 'Show left sidebar' : 'Hide left sidebar');
+    if (navToggleBtn) setIcon(navToggleBtn, navHidden ? 'navShow' : 'navHide', navHidden ? 'Show left sidebar' : 'Hide left sidebar');
   }
   function ensureNavToggleBtn() {
     if (navToggleBtn) return;
@@ -1051,10 +1056,10 @@ const chrome = (() => {
 
   function applyColPrefs(res) {
     if (!res) return;
-    xColsMobile = clampInt(res.xColsMobile, 1, 3, 1);
-    xColsTablet = clampInt(res.xColsTablet, 1, 4, 2);
+    xColsMobile = clampInt(res.xColsMobile, 1, 4, 1);
+    xColsTablet = clampInt(res.xColsTablet, 1, 6, 2);
     if (res.xColsDesktop === 'auto') xColsDesktop = 'auto';
-    else xColsDesktop = clampInt(res.xColsDesktop, 1, 6, 'auto');
+    else xColsDesktop = clampInt(res.xColsDesktop, 1, 8, 'auto');
   }
   function loadGridPrefs() {
     try {
@@ -1148,9 +1153,9 @@ const chrome = (() => {
   }
   // One column select per device size (same keys and ranges as the extension popup).
   const COL_BUCKETS = [
-    { b: 'mobile', range: '<600px', opts: [1, 2, 3] },
-    { b: 'tablet', range: '600-1200px', opts: [1, 2, 3, 4] },
-    { b: 'desktop', range: '>1200px', opts: ['auto', 1, 2, 3, 4, 5, 6] },
+    { b: 'mobile', range: '<600px', opts: [1, 2, 3, 4] },
+    { b: 'tablet', range: '600-1200px', opts: [1, 2, 3, 4, 5, 6] },
+    { b: 'desktop', range: '>1200px', opts: ['auto', 1, 2, 3, 4, 5, 6, 7, 8] },
   ];
   // Build once: listeners and the menu command must not accumulate on reopen.
   // fill(values) puts stored values into the existing controls, adding a missing
@@ -1261,13 +1266,14 @@ const chrome = (() => {
     var post = t && t.closest('[data-testid="cellInnerDiv"] article');
     if (!post) return '';
     var a = t.closest('a[href]');
+    if (a && !/^\/\w+\/(status|article)\/\d+\/?$/.test(a.pathname)) return ''; // profile / external / quote links keep X's click
     if (!a) {
       if (String(getSelection())) return '';
       // Buttons, media and quoted posts keep X's own click.
       var own = t.closest('button, [role="button"], [role="group"], [role="link"], [role="menuitem"], input, video, [data-testid="tweetPhoto"], [data-testid="videoPlayer"]');
       if (own && post.contains(own)) return '';
-      var time = post.querySelector('a[href*="/status/"] time');
-      a = time && time.closest('a');
+      // Any status/article link inside the post (time, text wrapper, hidden anchor).
+      a = post.querySelector('a[href*="/status/"], a[href*="/article/"]');
     }
     return a && a.origin === location.origin && /^\/\w+\/(status|article)\/\d+\/?$/.test(a.pathname) ? a.href : '';
   }
@@ -1290,12 +1296,15 @@ const chrome = (() => {
     d.showModal();
     // Show the frame once X has drawn the post without its side bars. If X never
     // draws it in a frame, open the full page instead of leaving an empty dialog.
-    var until = Date.now() + 12000;
+    // Show once the post is drawn; if X draws in the frame but slowly, show the
+    // frame anyway after 4 s instead of reloading the whole page. Only a frame
+    // X refuses (no accessible document at all) falls back to the full page.
+    var until = Date.now() + 12000, showAt = Date.now() + 4000;
     var timer = setInterval(function () {
       var doc = null;
       try { doc = f.contentDocument; } catch (e) { /* not X's page */ }
       var ready = doc && doc.querySelector('html.fc-read [data-testid="primaryColumn"] article');
-      if (ready) f.style.opacity = 1;
+      if (ready || (doc && Date.now() > showAt)) f.style.opacity = 1;
       if (ready || dlg !== d) clearInterval(timer);
       else if (Date.now() > until) { clearInterval(timer); location.assign(url); }
     }, 100);

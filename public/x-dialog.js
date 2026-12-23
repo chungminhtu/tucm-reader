@@ -16,13 +16,14 @@
     var post = t && t.closest('[data-testid="cellInnerDiv"] article');
     if (!post) return '';
     var a = t.closest('a[href]');
+    if (a && !/^\/\w+\/(status|article)\/\d+\/?$/.test(a.pathname)) return ''; // profile / external / quote links keep X's click
     if (!a) {
       if (String(getSelection())) return '';
       // Buttons, media and quoted posts keep X's own click.
       var own = t.closest('button, [role="button"], [role="group"], [role="link"], [role="menuitem"], input, video, [data-testid="tweetPhoto"], [data-testid="videoPlayer"]');
       if (own && post.contains(own)) return '';
-      var time = post.querySelector('a[href*="/status/"] time');
-      a = time && time.closest('a');
+      // Any status/article link inside the post (time, text wrapper, hidden anchor).
+      a = post.querySelector('a[href*="/status/"], a[href*="/article/"]');
     }
     return a && a.origin === location.origin && /^\/\w+\/(status|article)\/\d+\/?$/.test(a.pathname) ? a.href : '';
   }
@@ -45,12 +46,15 @@
     d.showModal();
     // Show the frame once X has drawn the post without its side bars. If X never
     // draws it in a frame, open the full page instead of leaving an empty dialog.
-    var until = Date.now() + 12000;
+    // Show once the post is drawn; if X draws in the frame but slowly, show the
+    // frame anyway after 4 s instead of reloading the whole page. Only a frame
+    // X refuses (no accessible document at all) falls back to the full page.
+    var until = Date.now() + 12000, showAt = Date.now() + 4000;
     var timer = setInterval(function () {
       var doc = null;
       try { doc = f.contentDocument; } catch (e) { /* not X's page */ }
       var ready = doc && doc.querySelector('html.fc-read [data-testid="primaryColumn"] article');
-      if (ready) f.style.opacity = 1;
+      if (ready || (doc && Date.now() > showAt)) f.style.opacity = 1;
       if (ready || dlg !== d) clearInterval(timer);
       else if (Date.now() > until) { clearInterval(timer); location.assign(url); }
     }, 100);
