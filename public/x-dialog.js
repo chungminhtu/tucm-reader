@@ -40,6 +40,24 @@
     return !!card && post.contains(card) && card.contains(t) && !t.closest('button, [role="button"]') && !card.querySelector('[data-testid="User-Name"]');
   }
 
+  // X's service worker may answer with a page it stored earlier, "deny" included, which no
+  // header rule sees. Store the same page again with SAMEORIGIN. Returns how many.
+  async function allowCachedPages() {
+    var n = 0;
+    for (var name of await caches.keys()) {
+      var cache = await caches.open(name);
+      for (var req of await cache.keys()) {
+        var res = await cache.match(req, { ignoreVary: true });
+        if (!res || !/deny/i.test(res.headers.get('x-frame-options') || '')) continue;
+        var headers = new Headers(res.headers);
+        headers.set('x-frame-options', 'SAMEORIGIN');
+        await cache.put(req, new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: headers }));
+        n++;
+      }
+    }
+    return n;
+  }
+
   // No dialog: let X's router show the post in this page (no reload). The dialog's own
   // history entry becomes the post, so Back returns to the feed.
   function openInPage(d, url) {
@@ -65,7 +83,15 @@
     var f = document.createElement('iframe');
     f.id = 'fc-dialog-frame';
     // A refused frame has no document we can read.
-    var blocked = function () { if (dlg === d) { refused = true; openInPage(d, url); } };
+    var retried = false;
+    var blocked = function () {
+      if (dlg !== d) return;
+      if (retried) { refused = true; openInPage(d, url); return; }
+      retried = true;
+      allowCachedPages().catch(function () { return 0; }).then(function (n) {
+        if (n && dlg === d) f.src = url; else blocked();
+      });
+    };
     f.addEventListener('error', blocked);
     f.addEventListener('load', function () {
       var doc = null; try { doc = f.contentDocument; } catch (e) { /* cross-origin */ }

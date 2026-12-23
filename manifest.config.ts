@@ -61,6 +61,7 @@ export default defineManifest({
   ],
   // X sends "X-Frame-Options: deny" to a logged-in frame. For X's own frames only,
   // set it to SAMEORIGIN, so the post dialog can hold X's page; other sites stay refused.
+  // Not only sub_frame: a page fetched by X's service worker counts as xmlhttprequest.
   declarative_net_request: {
     rule_resources: [{ id: 'x_frame', enabled: true, path: 'x-frame-rules.json' }],
   },

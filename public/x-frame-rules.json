@@ -22,7 +22,9 @@
         "twitter.com"
       ],
       "resourceTypes": [
-        "sub_frame"
+        "sub_frame",
+        "xmlhttprequest",
+        "other"
       ]
     }
   }
