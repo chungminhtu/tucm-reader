@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1223.1012
+// @version      2026.1223.1058
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -949,7 +949,8 @@ const chrome = (() => {
   function syncChromeUi() {
     if (gridToggleBtn) gridToggleBtn.style.display = isHome() ? '' : 'none';
     if (layoutBtn) layoutBtn.style.display = host ? '' : 'none';
-    if (navToggleBtn) navToggleBtn.style.display = (document.querySelector('header[role="banner"]') && !document.querySelector('[data-testid="BottomBar"]') && viewWidth() >= 600) ? '' : 'none';
+    // Ask the rail itself, not the window width or BottomBar: those hid the button on real X.
+    if (navToggleBtn) navToggleBtn.style.display = (navHidden ? document.querySelector('header[role="banner"]') : navWidth() > 0) ? '' : 'none';
   }
 
   // ---- Typography ----------------------------------------------------------

@@ -590,7 +590,8 @@
   function syncChromeUi() {
     if (gridToggleBtn) gridToggleBtn.style.display = isHome() ? '' : 'none';
     if (layoutBtn) layoutBtn.style.display = host ? '' : 'none';
-    if (navToggleBtn) navToggleBtn.style.display = (document.querySelector('header[role="banner"]') && !document.querySelector('[data-testid="BottomBar"]') && viewWidth() >= 600) ? '' : 'none';
+    // Ask the rail itself, not the window width or BottomBar: those hid the button on real X.
+    if (navToggleBtn) navToggleBtn.style.display = (navHidden ? document.querySelector('header[role="banner"]') : navWidth() > 0) ? '' : 'none';
   }
 
   // ---- Typography ----------------------------------------------------------

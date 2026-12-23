@@ -188,6 +188,22 @@ await run('sidebarToggle', desktop, async (page) => {
   return { before, hidden, s, kept, restored, pass: before.header !== 'none' && hidden.header === 'none' && hidden.left === 0 && hidden.width > before.width && kept.header === 'none' && restored.header !== 'none' && restored.left > 0 && good(s, 3) };
 });
 
+// The button must show whenever X shows its left rail: also with a BottomBar node in
+// the page, and in a narrow window that still has the icon rail.
+await run('sidebarButtonShown', desktop, async (page) => {
+  const seen = () => page.evaluate(() => {
+    const b = document.getElementById('fc-navtoggle'), r = b.getBoundingClientRect();
+    return r.width > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === b;
+  });
+  await page.evaluate(() => { const d = document.createElement('div'); d.dataset.testid = 'BottomBar'; document.body.append(d); });
+  await page.waitForTimeout(1500); const withBottomBar = await seen();
+  await page.evaluate(() => document.querySelector('[data-testid="BottomBar"]').remove());
+  await page.addStyleTag({ content: 'header[role="banner"]{display:flex!important} header[role="banner"]>div,header[role="banner"]>div>div{width:68px!important}' });
+  await page.setViewportSize({ width: 560, height: 900 }); await page.waitForTimeout(1500);
+  const narrow = await seen();
+  return { withBottomBar, narrow, pass: withBottomBar && narrow };
+});
+
 await run('gridOff', desktop, async (page) => {
   await page.click('#fc-gridtoggle'); await page.waitForTimeout(600);
   const off = () => page.evaluate(() => ({ host: !!document.querySelector('[data-fc-host]'), w: document.querySelector('[data-testid="cellInnerDiv"]').offsetWidth, vars: document.querySelectorAll('[style*="--fc-y"]').length, side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth }));
