@@ -7,6 +7,12 @@
    [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */
 
 /* Full width: keep X's left nav, hide the right sidebar, let the list grow. */
+html.fc-home [data-fc-composer] {
+  display: none !important;
+}
+html.fc-nav-off header[role="banner"] {
+  display: none !important;
+}
 html.fc-home [data-testid="sidebarColumn"] {
   display: none !important;
 }
@@ -102,10 +108,12 @@ html.fc-home [data-fc-hdr] {
 #fc-reload { order: 0; }
 #fc-layout { order: 1; }
 #fc-gridtoggle { order: 2; }
-#xab-fab { order: 3; }
+#fc-navtoggle { order: 3; }
+#xab-fab { order: 4; }
 #fc-reload,
 #fc-layout,
 #fc-gridtoggle,
+#fc-navtoggle,
 #xab-fab {
   display: inline-flex;
   align-items: center;
@@ -134,6 +142,7 @@ html.fc-home [data-fc-hdr] {
 #fc-reload:hover,
 #fc-layout:hover,
 #fc-gridtoggle:hover,
+#fc-navtoggle:hover,
 #xab-fab:hover {
   background: #1a8cd8;
 }

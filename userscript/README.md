@@ -10,7 +10,7 @@ Từ gốc repo:
 python3 userscript/build.py
 ```
 
-Ra file: `userscript/dist/x-masonry.user.js` (ghép `public/x-adblock.js` + shim + `src/content/x.css` + `public/x-masonry.js` + panel, không sửa nội dung file dùng chung).
+Ra file: `userscript/dist/x-masonry.user.js` (ghép `public/x-adblock.js` + shim + `src/content/x.css` + `public/x-masonry.js` + `public/x-panel.js`, không sửa nội dung file dùng chung).
 
 ## Kiểm thử
 

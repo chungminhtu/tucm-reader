@@ -93,7 +93,7 @@
     var page = document.getElementById('page');
     if (location.pathname === '/home') {
       if (list) return;
-      page.innerHTML = '<div style="height:53px">For you</div><section><div><div></div></div></section>';
+      page.innerHTML = '<div><div role="tablist"><button role="tab">For you</button><button role="tab">Following</button></div></div><div><div><div id="composer" style="height:116px"><div style="display:flex"><div data-testid="composerAvatar" style="width:40px;height:40px;flex:none"></div><div><div data-testid="tweetTextarea_0">Chuyen gi dang xay ra?</div><div data-testid="toolBar"><nav><div role="tablist"></div></nav><button data-testid="PostButton">Post</button></div></div></div></div></div></div><section><div><div></div></div></section>';
       list = page.querySelector('section > div > div'); cells.clear(); list.style.minHeight = '99999px'; scrollTo(0, saved); render(); scrollTo(0, saved);
     } else { saved = scrollY; list = null; cells.clear(); page.innerHTML = '<article id="thread">Thread ' + location.pathname + '</article>'; scrollTo(0, 0); }
   }

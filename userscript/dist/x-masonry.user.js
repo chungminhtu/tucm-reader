@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1223.0736
+// @version      2026.1223.1012
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -352,7 +352,7 @@ const chrome = (() => {
   return api;
 })();
 
-  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n  pointer-events: none !important; /* never over a visible card's buttons */\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#xab-fab { order: 3; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone columns: cards touch, one divider per post, tighter padding. */\n@media (max-width: 599px) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n";
+  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-fc-composer] {\n  display: none !important;\n}\nhtml.fc-nav-off header[role=\"banner\"] {\n  display: none !important;\n}\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n  pointer-events: none !important; /* never over a visible card's buttons */\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#fc-navtoggle { order: 3; }\n#xab-fab { order: 4; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#fc-navtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#fc-navtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone columns: cards touch, one divider per post, tighter padding. */\n@media (max-width: 599px) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n";
   function startMasonry() {
     const st = document.createElement('style'); st.id = 'xab-fc-css'; st.textContent = XCSS;
     (document.head || document.documentElement).appendChild(st);
@@ -394,7 +394,9 @@ const chrome = (() => {
   // Keep X's left nav visible; the grid fills the width to the RIGHT of it. The
   // right sidebar is hidden via CSS. Nav width is measured at runtime (it's
   // responsive: a wide labelled rail or a narrow icon rail).
+  var navHidden = false;
   function navWidth() {
+    if (navHidden) return 0;
     var hdr = document.querySelector('header[role="banner"]');
     if (!hdr) return 0;
     // The visible nav rail is the fixed inner column (header > div > div, ~275px);
@@ -426,7 +428,7 @@ const chrome = (() => {
   }
   var gridOff = false;
   var layoutMode = 'masonry'; // 'masonry' (staggered columns) | 'rows' (aligned rows)
-  var layoutBtn = null, gridToggleBtn = null;
+  var layoutBtn = null, gridToggleBtn = null, navToggleBtn = null;
 
   // ---- Grid on X's live cells ------------------------------------------------
   var host = null;            // X's list container (parent of the cells)
@@ -484,7 +486,7 @@ const chrome = (() => {
       }
       for (i = 0; i < n; i++) {
         if (recs[i] && byEl.get(cells[i]) === recs[i]) continue;
-        if (recs[i]) recs[i].hold = Date.now() + HOLD;
+        if (recs[i]) { recs[i].hold = Date.now() + HOLD; recs[i].since = Date.now(); } // remount restarts the fill clock: time unmounted must not count
         else recs[i] = { key: keys[i], col: -1, pinned: false, hold: 0, gone: false, settled: false, since: 0, h: 0, y: 0, base: 0 };
         recs[i].el = cells[i];
         byEl.set(cells[i], recs[i]);
@@ -560,7 +562,7 @@ const chrome = (() => {
       if (h <= 1 || rec.gone) h = 0; // X's empty separators and hidden ads take no room
       // While X fills a remounted card it is first shorter, or for a moment taller.
       if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { h = rec.h; relayoutSoon(rec.hold); }
-      if (h !== rec.h) rec.since = Date.now();
+      if (h !== rec.h) { rec.since = Date.now(); rec.settled = false; } // accepted height: X is filling again
       rec.h = h;
       if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'], childList: true }); }
       if (body && !watched.has(body)) { watched.add(body); sizeRo.observe(body); }
@@ -569,7 +571,7 @@ const chrome = (() => {
     live.forEach(function (r) {
       if (!r.el || r.el.isConnected) return;
       r.el = null;
-      r.settled = Date.now() - r.since > HOLD; // else X was still filling it
+      if (Date.now() - r.since > HOLD) r.settled = true; // never unset here: a remount resets since, and only a settled height is held against growth \u2014 an unsettled card grows at once
     });
     live = mounted;
     // Pin what is above, on, or up to one screen below the viewport.
@@ -729,6 +731,34 @@ const chrome = (() => {
     sync();
     if (!tagSoon) tagSoon = requestAnimationFrame(function () { tagSoon = 0; tagPage(); });
   }
+  var lastComposer = null;
+  // Hide X's inline composer (CSS only, via data-fc-composer) while the grid is on.
+  // Climb from the textarea, staying inside primaryColumn, to the largest ancestor
+  // holding neither a timeline cell nor a [role=tab] (the feed tabs; X's toolBar
+  // has an EMPTY [role=tablist] with no tabs, so a tablist stop halts too early).
+  // Mark nothing when no cell or tab is mounted yet. Mark only while the grid is
+  // on; unmark when it goes off, so tabs and #layers dialogs / post reply boxes
+  // stay untouched.
+  function tagComposer(on) {
+    var node = null;
+    if (on) {
+      var col = document.querySelector('[data-testid="primaryColumn"]');
+      var ta = col && col.querySelector('[data-testid^="tweetTextarea_"]');
+      if (ta && (col.querySelector(CELL) || col.querySelector('[role="tab"]'))) {
+        node = ta;
+        while (node.parentElement && node.parentElement !== col && !node.parentElement.querySelector(CELL) && !node.parentElement.querySelector('[role="tab"]')) node = node.parentElement;
+        if (node.parentElement === col && !node.parentElement.querySelector(CELL) && !node.parentElement.querySelector('[role="tab"]')) node = null;
+      }
+    }
+    if (node !== lastComposer) {
+      if (lastComposer && lastComposer.isConnected) lastComposer.removeAttribute('data-fc-composer');
+      lastComposer = node;
+      if (node) node.setAttribute('data-fc-composer', '');
+    }
+  }
+  function applyNavHidden() {
+    document.documentElement.classList.toggle('fc-nav-off', navHidden);
+  }
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
     var on = !gridOff && isHome(), root = document.documentElement;
@@ -737,6 +767,7 @@ const chrome = (() => {
       root.classList.toggle('fc-home', on);
       root.classList.toggle('fc-multi', on && pinnedCols > 1);
     }
+    tagComposer(on);
     if (!on) { if (host) detach(); return; }
     if (host && host.isConnected) return;
     if (host) detach();
@@ -764,6 +795,7 @@ const chrome = (() => {
     rows: [[2, 2, 7, 7], [11, 2, 7, 7], [2, 11, 7, 7], [11, 11, 7, 7]],
     grid: [[2, 3, 4, 14], [8, 3, 4, 14], [14, 3, 4, 14]],
     feed: [[2, 3, 16, 3], [2, 8.5, 16, 3], [2, 14, 16, 3]],
+    nav: [[2, 2, 4, 16], [9, 2, 9, 16]],
     // Circular arrow (SVG path, not rects).
     reload: 'M10 3a7 7 0 1 0 7 7h-2.2a4.8 4.8 0 1 1-1.4-3.4L11 9h6V3l-2.1 2.1A7 7 0 0 0 10 3z'
   };
@@ -874,6 +906,26 @@ const chrome = (() => {
     } catch (e) { /* no storage */ }
   }
 
+  // ---- Left nav on/off (fc-navtoggle) --------------------------------------
+  function updateNavToggleBtn() {
+    if (navToggleBtn) setIcon(navToggleBtn, 'nav', navHidden ? 'Show left sidebar' : 'Hide left sidebar');
+  }
+  function ensureNavToggleBtn() {
+    if (navToggleBtn) return;
+    navToggleBtn = document.createElement('button');
+    navToggleBtn.id = 'fc-navtoggle';
+    navToggleBtn.type = 'button';
+    navToggleBtn.addEventListener('click', function () {
+      navHidden = !navHidden;
+      try { chrome.storage.local.set({ xNavHidden: navHidden }); } catch (e) { /* no storage */ }
+      applyNavHidden();
+      updateNavToggleBtn();
+      measure();
+      syncChromeUi();
+    });
+    fabBar().appendChild(navToggleBtn);
+    updateNavToggleBtn();
+  }
   // ---- Grid on/off (fc-gridtoggle) -----------------------------------------
   function updateGridToggleBtn() {
     if (gridToggleBtn) setIcon(gridToggleBtn, gridOff ? 'feed' : 'grid', gridOff ? 'Grid off (feed)' : 'Grid on');
@@ -897,6 +949,7 @@ const chrome = (() => {
   function syncChromeUi() {
     if (gridToggleBtn) gridToggleBtn.style.display = isHome() ? '' : 'none';
     if (layoutBtn) layoutBtn.style.display = host ? '' : 'none';
+    if (navToggleBtn) navToggleBtn.style.display = (document.querySelector('header[role="banner"]') && !document.querySelector('[data-testid="BottomBar"]') && viewWidth() >= 600) ? '' : 'none';
   }
 
   // ---- Typography ----------------------------------------------------------
@@ -995,11 +1048,14 @@ const chrome = (() => {
   function loadGridPrefs() {
     try {
       chrome.storage.local.get({
-        xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto', xGridOff: false
+        xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto', xGridOff: false, xNavHidden: false
       }, function (res) {
         applyColPrefs(res);
         gridOff = !!(res && res.xGridOff);
+        navHidden = !!(res && res.xNavHidden);
+        applyNavHidden();
         updateGridToggleBtn();
+        updateNavToggleBtn();
         sync();
         measure();
         syncChromeUi();
@@ -1013,7 +1069,7 @@ const chrome = (() => {
         if (area !== 'local') return;
         refreshTypography();
         if (changes.xLayout) loadLayoutMode();
-        if (changes.xColsMobile || changes.xColsTablet || changes.xColsDesktop || changes.xGridOff) {
+        if (changes.xColsMobile || changes.xColsTablet || changes.xColsDesktop || changes.xGridOff || changes.xNavHidden) {
           loadGridPrefs();
         }
       });
@@ -1027,6 +1083,7 @@ const chrome = (() => {
   function start() {
     ensureReloadBtn();
     ensureGridToggleBtn();
+    ensureNavToggleBtn();
     ensureLayoutBtn();
     // X swaps the list on route and tab changes; catch it before the next paint.
     new MutationObserver(onPageChange).observe(document.body, { childList: true, subtree: true });
@@ -1043,17 +1100,17 @@ const chrome = (() => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startMasonry, { once: true });
   else startMasonry();
-// Small settings panel for phones (no popup there). Writes the same keys the FontChanger
+// Shared settings panel (phones have no popup; desktop uses this too). Writes the same keys the FontChanger
 // typography / columns code reads from chrome.storage.local.
 (() => {
   'use strict';
   // Only families that ship the Google Fonts "vietnamese" subset (checked 2026-11-11).
   const FONTS = ['Lexend Deca', 'Plus Jakarta Sans', 'Manrope', 'Tilt Neon', 'Alata', 'Zalando Sans', 'Geologica', 'Readex Pro', 'Literata', 'Bookerly'];
-  const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto' };
+  const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto' };
   const vi = /^vi/i.test((document.documentElement && document.documentElement.lang) || navigator.language || '');
   const T = vi
-    ? { font: 'Ph\u00f4ng ch\u1eef', sys: 'M\u1eb7c \u0111\u1ecbnh c\u1ee7a X', size: 'C\u1ee1 ch\u1eef', weight: '\u0110\u1ed9 \u0111\u1eadm', lh: 'Gi\u00e3n d\u00f2ng', cols: 'S\u1ed1 c\u1ed9t', mobile: '\u0110i\u1ec7n tho\u1ea1i', tablet: 'M\u00e1y t\u00ednh b\u1ea3ng', desktop: 'M\u00e1y t\u00ednh', now: '\u0111ang d\u00f9ng', auto: 'T\u1ef1 \u0111\u1ed9ng', close: '\u0110\u00f3ng', title: 'C\u00e0i \u0111\u1eb7t ch\u1eef' }
-    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', title: 'Text settings' };
+    ? { font: 'Ph\u00f4ng ch\u1eef', sys: 'M\u1eb7c \u0111\u1ecbnh c\u1ee7a X', size: 'C\u1ee1 ch\u1eef', weight: '\u0110\u1ed9 \u0111\u1eadm', lh: 'Gi\u00e3n d\u00f2ng', ls: 'Gi\u00e3n ch\u1eef', cols: 'S\u1ed1 c\u1ed9t', mobile: '\u0110i\u1ec7n tho\u1ea1i', tablet: 'M\u00e1y t\u00ednh b\u1ea3ng', desktop: 'M\u00e1y t\u00ednh', now: '\u0111ang d\u00f9ng', auto: 'T\u1ef1 \u0111\u1ed9ng', close: '\u0110\u00f3ng', title: 'C\u00e0i \u0111\u1eb7t ch\u1eef' }
+    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', ls: 'Letter spacing', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', title: 'Text settings' };
   function bucket() {
     const w = window.innerWidth;
     if (w < 600) return 'mobile';
@@ -1081,29 +1138,30 @@ const chrome = (() => {
     { b: 'tablet', range: '600-1200px', opts: [1, 2, 3, 4] },
     { b: 'desktop', range: '>1200px', opts: ['auto', 1, 2, 3, 4, 5, 6] },
   ];
+  // Build once: listeners and the menu command must not accumulate on reopen.
+  // fill(values) puts stored values into the existing controls, adding a missing
+  // font / weight option so a select is never blank; called at start and each open.
   function build(s) {
-    if (document.getElementById('xab-panel')) return;
     const st = Object.assign({}, s);
     const fab = el('button', { id: 'xab-fab', textContent: 'Aa', title: T.title, type: 'button' });
     const panel = el('div', { id: 'xab-panel' });
-    panel.style.cssText = 'position:fixed;right:12px;bottom:106px;z-index:2147483000;width:min(250px,calc(100vw - 12px));padding:8px;border-radius:12px;background:#16181c;border:1px solid #2f3336;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none';
+    panel.style.cssText = 'position:fixed;right:12px;bottom:106px;z-index:2147483000;width:min(250px,calc(100vw - 12px));max-height:calc(100vh - 120px);overflow-y:auto;box-sizing:border-box;padding:8px;border-radius:12px;background:#16181c;border:1px solid #2f3336;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none';
     const fieldCss = 'padding:6px;border-radius:6px;background:#000;color:#fff;border:1px solid #536471;font-size:14px';
     const sel = el('select', { id: 'xab-font' }); sel.style.cssText = fieldCss;
     sel.appendChild(el('option', { value: '', textContent: T.sys }));
     FONTS.forEach((f) => sel.appendChild(el('option', { value: f, textContent: f })));
-    sel.value = st.fontFamily;
-    const size = el('input', { id: 'xab-size', type: 'range', min: 12, max: 28, step: 1, value: st.fontSize });
-    const sizeV = el('b', { textContent: ' ' + st.fontSize + 'px' });
+    const size = el('input', { id: 'xab-size', type: 'range', min: 12, max: 28, step: 1 });
+    const sizeV = el('b', { textContent: '' });
     const wt = el('select', { id: 'xab-weight' }); wt.style.cssText = fieldCss;
     [300, 400, 500, 600, 700].forEach((w) => wt.appendChild(el('option', { value: w, textContent: String(w) })));
-    wt.value = String(st.fontWeight);
-    const lh = el('input', { id: 'xab-lh', type: 'range', min: 1.2, max: 2.0, step: 0.1, value: st.lineHeight });
-    const lhV = el('b', { textContent: ' ' + st.lineHeight });
+    const lh = el('input', { id: 'xab-lh', type: 'range', min: 1.2, max: 2.0, step: 0.1 });
+    const lhV = el('b', { textContent: '' });
+    const ls = el('input', { id: 'xab-ls', type: 'range', min: -0.5, max: 2, step: 0.1 });
+    const lsV = el('b', { textContent: '' });
     const colRows = COL_BUCKETS.map((c) => {
       const key = bucketKey(c.b);
       const s2 = el('select', { id: 'xab-cols-' + c.b }); s2.style.cssText = fieldCss;
       c.opts.forEach((o) => s2.appendChild(el('option', { value: String(o), textContent: o === 'auto' ? T.auto : String(o) })));
-      s2.value = String(st[key]);
       s2.addEventListener('change', () => {
         const val = s2.value === 'auto' ? 'auto' : +s2.value;
         st[key] = val;
@@ -1111,45 +1169,61 @@ const chrome = (() => {
       });
       const tag = el('b', { textContent: '' });
       tag.style.color = '#1d9bf0';
-      return { b: c.b, tag, row: row(T.cols + ' \u00b7 ' + T[c.b] + ' (' + c.range + ')', s2, tag) };
+      return { b: c.b, key, sel: s2, tag, row: row(T.cols + ' \u00b7 ' + T[c.b] + ' (' + c.range + ')', s2, tag) };
     });
-    // Mark the select that applies to the current screen width.
     const markBucket = () => { const b = bucket(); colRows.forEach((r) => { r.tag.textContent = r.b === b ? ' \u00b7 ' + T.now : ''; }); };
     markBucket();
     const close = el('button', { textContent: T.close, type: 'button' });
     close.style.cssText = 'margin-top:4px;padding:4px 10px;border-radius:999px;border:1px solid #536471;background:transparent;color:#fff';
-    const change = () => {
-      const v = { fontFamily: sel.value, fontSize: +size.value, fontWeight: +wt.value, lineHeight: +(+lh.value).toFixed(1) };
-      sizeV.textContent = ' ' + v.fontSize + 'px'; lhV.textContent = ' ' + v.lineHeight;
-      Object.assign(st, v);
-      chrome.storage.local.set(v);
-      showStatus();
-    };
-    [sel, size, wt, lh].forEach((i) => i.addEventListener('input', change));
-    window.addEventListener('resize', markBucket);
-    fab.addEventListener('click', () => { panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; });
-    close.addEventListener('click', () => { panel.style.display = 'none'; });
-    // Status line: shows whether the chosen font really loaded (evidence on phones).
     const fst = el('div', { id: 'xab-font-status' });
     fst.style.cssText = 'font:11px system-ui,sans-serif;color:#8b98a5;margin:2px 0 4px;word-break:break-word';
     const showStatus = () => {
-      const f = chrome.fontStatus;
+      const f = typeof chrome !== 'undefined' && chrome.fontStatus ? chrome.fontStatus : null;
       if (!f || !sel.value) { fst.textContent = ''; return; }
       const fam = decodeURIComponent((/family=([^&:]+)/.exec(f.url) || [])[1] || '').replace(/\+/g, ' ');
       fst.textContent = f.ok ? (vi ? '\u0110\u00e3 t\u1ea3i ph\u00f4ng: ' : 'Font loaded: ') + fam : (vi ? 'L\u1ed7i t\u1ea3i ph\u00f4ng ' : 'Font load error ') + fam + ': ' + f.error;
       fst.style.color = f.ok ? '#00ba7c' : '#f4212e';
     };
+    // Save only the key of the control that changed: ranges clamp and the weight
+    // select may be blank for stored values outside its list, so saving all five
+    // at once would overwrite the other keys with clamped / 0 values. Labels keep
+    // the stored value (set by fill), not the clamped input value.
+    const save = (key, val, label, text) => { st[key] = val; if (label) label.textContent = text; chrome.storage.local.set({ [key]: val }); showStatus(); };
+    sel.addEventListener('input', () => save('fontFamily', sel.value));
+    sel.addEventListener('change', () => save('fontFamily', sel.value));
+    size.addEventListener('input', () => save('fontSize', +size.value, sizeV, ' ' + size.value + 'px'));
+    wt.addEventListener('input', () => save('fontWeight', +wt.value));
+    wt.addEventListener('change', () => save('fontWeight', +wt.value));
+    lh.addEventListener('input', () => save('lineHeight', +(+lh.value).toFixed(1), lhV, ' ' + lh.value));
+    ls.addEventListener('input', () => save('letterSpacing', +(+ls.value).toFixed(1), lsV, ' ' + ls.value + 'px'));
+    window.addEventListener('resize', markBucket);
     window.addEventListener('xab-font-status', showStatus);
-    showStatus();
-    panel.append(row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), ...colRows.map((r) => r.row), close);
+    const openPanel = () => chrome.storage.local.get(DEF, (res) => { fill(res); panel.style.display = 'block'; });
+    fab.addEventListener('click', () => { if (panel.style.display === 'none') openPanel(); else panel.style.display = 'none'; });
+    close.addEventListener('click', () => { panel.style.display = 'none'; });
+    panel.append(row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), row(T.ls, ls, lsV), ...colRows.map((r) => r.row), close);
     let bar = document.getElementById('fc-fabbar');
     if (!bar) { bar = el('div', { id: 'fc-fabbar' }); document.body.appendChild(bar); }
     fab.setAttribute('aria-label', T.title);
     bar.appendChild(fab);
     document.body.appendChild(panel);
     if (typeof GM_registerMenuCommand === 'function') {
-      try { GM_registerMenuCommand(T.title, () => { panel.style.display = 'block'; }); } catch (_) {}
+      try { GM_registerMenuCommand(T.title, openPanel); } catch (_) {}
     }
+    function fill(v) {
+      Object.assign(st, v);
+      if (v.fontFamily && !FONTS.includes(v.fontFamily) && ![...sel.options].some((o) => o.value === v.fontFamily)) sel.appendChild(el('option', { value: v.fontFamily, textContent: v.fontFamily }));
+      sel.value = v.fontFamily || '';
+      size.value = v.fontSize; sizeV.textContent = ' ' + v.fontSize + 'px';
+      if (v.fontWeight && ![300, 400, 500, 600, 700].includes(+v.fontWeight) && ![...wt.options].some((o) => +o.value === +v.fontWeight)) wt.appendChild(el('option', { value: v.fontWeight, textContent: String(v.fontWeight) }));
+      wt.value = String(v.fontWeight);
+      lh.value = v.lineHeight; lhV.textContent = ' ' + v.lineHeight;
+      ls.value = v.letterSpacing || 0; lsV.textContent = ' ' + (v.letterSpacing || 0) + 'px';
+      colRows.forEach((r) => { r.sel.value = String(v[r.key]); });
+      markBucket();
+      showStatus();
+    }
+    fill(s);
   }
   function start() { chrome.storage.local.get(DEF, build); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });

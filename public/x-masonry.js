@@ -35,7 +35,9 @@
   // Keep X's left nav visible; the grid fills the width to the RIGHT of it. The
   // right sidebar is hidden via CSS. Nav width is measured at runtime (it's
   // responsive: a wide labelled rail or a narrow icon rail).
+  var navHidden = false;
   function navWidth() {
+    if (navHidden) return 0;
     var hdr = document.querySelector('header[role="banner"]');
     if (!hdr) return 0;
     // The visible nav rail is the fixed inner column (header > div > div, ~275px);
@@ -67,7 +69,7 @@
   }
   var gridOff = false;
   var layoutMode = 'masonry'; // 'masonry' (staggered columns) | 'rows' (aligned rows)
-  var layoutBtn = null, gridToggleBtn = null;
+  var layoutBtn = null, gridToggleBtn = null, navToggleBtn = null;
 
   // ---- Grid on X's live cells ------------------------------------------------
   var host = null;            // X's list container (parent of the cells)
@@ -125,7 +127,7 @@
       }
       for (i = 0; i < n; i++) {
         if (recs[i] && byEl.get(cells[i]) === recs[i]) continue;
-        if (recs[i]) recs[i].hold = Date.now() + HOLD;
+        if (recs[i]) { recs[i].hold = Date.now() + HOLD; recs[i].since = Date.now(); } // remount restarts the fill clock: time unmounted must not count
         else recs[i] = { key: keys[i], col: -1, pinned: false, hold: 0, gone: false, settled: false, since: 0, h: 0, y: 0, base: 0 };
         recs[i].el = cells[i];
         byEl.set(cells[i], recs[i]);
@@ -201,7 +203,7 @@
       if (h <= 1 || rec.gone) h = 0; // X's empty separators and hidden ads take no room
       // While X fills a remounted card it is first shorter, or for a moment taller.
       if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { h = rec.h; relayoutSoon(rec.hold); }
-      if (h !== rec.h) rec.since = Date.now();
+      if (h !== rec.h) { rec.since = Date.now(); rec.settled = false; } // accepted height: X is filling again
       rec.h = h;
       if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'], childList: true }); }
       if (body && !watched.has(body)) { watched.add(body); sizeRo.observe(body); }
@@ -210,7 +212,7 @@
     live.forEach(function (r) {
       if (!r.el || r.el.isConnected) return;
       r.el = null;
-      r.settled = Date.now() - r.since > HOLD; // else X was still filling it
+      if (Date.now() - r.since > HOLD) r.settled = true; // never unset here: a remount resets since, and only a settled height is held against growth — an unsettled card grows at once
     });
     live = mounted;
     // Pin what is above, on, or up to one screen below the viewport.
@@ -370,6 +372,34 @@
     sync();
     if (!tagSoon) tagSoon = requestAnimationFrame(function () { tagSoon = 0; tagPage(); });
   }
+  var lastComposer = null;
+  // Hide X's inline composer (CSS only, via data-fc-composer) while the grid is on.
+  // Climb from the textarea, staying inside primaryColumn, to the largest ancestor
+  // holding neither a timeline cell nor a [role=tab] (the feed tabs; X's toolBar
+  // has an EMPTY [role=tablist] with no tabs, so a tablist stop halts too early).
+  // Mark nothing when no cell or tab is mounted yet. Mark only while the grid is
+  // on; unmark when it goes off, so tabs and #layers dialogs / post reply boxes
+  // stay untouched.
+  function tagComposer(on) {
+    var node = null;
+    if (on) {
+      var col = document.querySelector('[data-testid="primaryColumn"]');
+      var ta = col && col.querySelector('[data-testid^="tweetTextarea_"]');
+      if (ta && (col.querySelector(CELL) || col.querySelector('[role="tab"]'))) {
+        node = ta;
+        while (node.parentElement && node.parentElement !== col && !node.parentElement.querySelector(CELL) && !node.parentElement.querySelector('[role="tab"]')) node = node.parentElement;
+        if (node.parentElement === col && !node.parentElement.querySelector(CELL) && !node.parentElement.querySelector('[role="tab"]')) node = null;
+      }
+    }
+    if (node !== lastComposer) {
+      if (lastComposer && lastComposer.isConnected) lastComposer.removeAttribute('data-fc-composer');
+      lastComposer = node;
+      if (node) node.setAttribute('data-fc-composer', '');
+    }
+  }
+  function applyNavHidden() {
+    document.documentElement.classList.toggle('fc-nav-off', navHidden);
+  }
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
     var on = !gridOff && isHome(), root = document.documentElement;
@@ -378,6 +408,7 @@
       root.classList.toggle('fc-home', on);
       root.classList.toggle('fc-multi', on && pinnedCols > 1);
     }
+    tagComposer(on);
     if (!on) { if (host) detach(); return; }
     if (host && host.isConnected) return;
     if (host) detach();
@@ -405,6 +436,7 @@
     rows: [[2, 2, 7, 7], [11, 2, 7, 7], [2, 11, 7, 7], [11, 11, 7, 7]],
     grid: [[2, 3, 4, 14], [8, 3, 4, 14], [14, 3, 4, 14]],
     feed: [[2, 3, 16, 3], [2, 8.5, 16, 3], [2, 14, 16, 3]],
+    nav: [[2, 2, 4, 16], [9, 2, 9, 16]],
     // Circular arrow (SVG path, not rects).
     reload: 'M10 3a7 7 0 1 0 7 7h-2.2a4.8 4.8 0 1 1-1.4-3.4L11 9h6V3l-2.1 2.1A7 7 0 0 0 10 3z'
   };
@@ -515,6 +547,26 @@
     } catch (e) { /* no storage */ }
   }
 
+  // ---- Left nav on/off (fc-navtoggle) --------------------------------------
+  function updateNavToggleBtn() {
+    if (navToggleBtn) setIcon(navToggleBtn, 'nav', navHidden ? 'Show left sidebar' : 'Hide left sidebar');
+  }
+  function ensureNavToggleBtn() {
+    if (navToggleBtn) return;
+    navToggleBtn = document.createElement('button');
+    navToggleBtn.id = 'fc-navtoggle';
+    navToggleBtn.type = 'button';
+    navToggleBtn.addEventListener('click', function () {
+      navHidden = !navHidden;
+      try { chrome.storage.local.set({ xNavHidden: navHidden }); } catch (e) { /* no storage */ }
+      applyNavHidden();
+      updateNavToggleBtn();
+      measure();
+      syncChromeUi();
+    });
+    fabBar().appendChild(navToggleBtn);
+    updateNavToggleBtn();
+  }
   // ---- Grid on/off (fc-gridtoggle) -----------------------------------------
   function updateGridToggleBtn() {
     if (gridToggleBtn) setIcon(gridToggleBtn, gridOff ? 'feed' : 'grid', gridOff ? 'Grid off (feed)' : 'Grid on');
@@ -538,6 +590,7 @@
   function syncChromeUi() {
     if (gridToggleBtn) gridToggleBtn.style.display = isHome() ? '' : 'none';
     if (layoutBtn) layoutBtn.style.display = host ? '' : 'none';
+    if (navToggleBtn) navToggleBtn.style.display = (document.querySelector('header[role="banner"]') && !document.querySelector('[data-testid="BottomBar"]') && viewWidth() >= 600) ? '' : 'none';
   }
 
   // ---- Typography ----------------------------------------------------------
@@ -636,11 +689,14 @@
   function loadGridPrefs() {
     try {
       chrome.storage.local.get({
-        xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto', xGridOff: false
+        xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto', xGridOff: false, xNavHidden: false
       }, function (res) {
         applyColPrefs(res);
         gridOff = !!(res && res.xGridOff);
+        navHidden = !!(res && res.xNavHidden);
+        applyNavHidden();
         updateGridToggleBtn();
+        updateNavToggleBtn();
         sync();
         measure();
         syncChromeUi();
@@ -654,7 +710,7 @@
         if (area !== 'local') return;
         refreshTypography();
         if (changes.xLayout) loadLayoutMode();
-        if (changes.xColsMobile || changes.xColsTablet || changes.xColsDesktop || changes.xGridOff) {
+        if (changes.xColsMobile || changes.xColsTablet || changes.xColsDesktop || changes.xGridOff || changes.xNavHidden) {
           loadGridPrefs();
         }
       });
@@ -668,6 +724,7 @@
   function start() {
     ensureReloadBtn();
     ensureGridToggleBtn();
+    ensureNavToggleBtn();
     ensureLayoutBtn();
     // X swaps the list on route and tab changes; catch it before the next paint.
     new MutationObserver(onPageChange).observe(document.body, { childList: true, subtree: true });

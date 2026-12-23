@@ -40,6 +40,7 @@ res.quotes = await page.evaluate(async (html) => {
   const m = document.querySelector('[data-testid="testCondensedMedia"]'), t = document.querySelector('#qa-row [data-testid="tweetText"]').getBoundingClientRect();
   return { condensed: getComputedStyle(m.parentElement).flexDirection, article: getComputedStyle(document.getElementById('qa-row')).flexDirection, tW: Math.round(t.width), quoteBg: getComputedStyle(document.getElementById('qa')).backgroundColor };
 }, fs.readFileSync(path.join(root, 'test/fixtures/live-quote-compact-card.html'), 'utf8'));
+res.navToggle = await page.evaluate(() => { const b = document.getElementById('fc-navtoggle'); return b ? getComputedStyle(b).display : 'absent'; });
 res.errors = errors;
 const video = await close(); await browser.close();
 console.log(JSON.stringify(res, null, 1)); console.log('Video:', video);
@@ -51,6 +52,7 @@ const checks = {
   tap: res.tap.length === 1 && res.tap[0].act === 'like' && res.tap[0].trusted,
   bookerly: /^"?Bookerly"?, "?Literata/.test(res.bookerly.stack) && res.bookerly.loaded && /Literata/.test(res.bookerly.status),
   quotes: res.quotes.condensed === 'column' && res.quotes.article === 'column' && res.quotes.tW >= 120 && res.quotes.quoteBg === 'rgba(128, 128, 128, 0.12)',
+  navToggleAbsent: res.navToggle === 'none' || res.navToggle === 'absent',
   noErrors: errors.length === 0,
 };
 console.log(checks); const pass = Object.values(checks).every(Boolean);

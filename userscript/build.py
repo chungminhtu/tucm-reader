@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ghép userscript Tampermonkey: public/x-adblock.js + shim + x.css + x-masonry.js + panel.
+"""Ghép userscript Tampermonkey: public/x-adblock.js + shim + x.css + x-masonry.js + public/x-panel.js.
 Chạy từ thư mục gốc repo: python3 userscript/build.py"""
 import json, os, re, time
 U = 'http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js'
@@ -20,7 +20,7 @@ body = f"""(() => {{
   }}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startMasonry, {{ once: true }});
   else startMasonry();
-{rd('userscript/panel.js')}
+{rd('public/x-panel.js')}
 }})();
 """
 hdr = f"""// ==UserScript==

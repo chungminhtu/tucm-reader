@@ -292,7 +292,7 @@ async function initPopup() {
 
   document.querySelector('#app')!.innerHTML = html
 
-  setTypographyControlsEnabled(settings.features.typography)
+  setTypographyControlsEnabled(settings.features.typography && (domainAllowed || currentHost === 'x.com' || currentHost === 'twitter.com'))
   initXCols()
   document.getElementById('update-btn')?.addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('update.html') })

@@ -40,6 +40,11 @@ export default defineManifest({
     js: ['public/x-masonry.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',
+  }, {
+    // Shared Aa panel (public/x-panel.js), same isolated world, after x-masonry.js.
+    js: ['public/x-panel.js'],
+    matches: ['https://x.com/*', 'https://twitter.com/*'],
+    run_at: 'document_idle',
   }],
   permissions: [
     'storage',

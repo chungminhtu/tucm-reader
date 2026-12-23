@@ -137,6 +137,57 @@ await run('backFromPost', desktop, async (page) => {
   return { thread, a: a.slice(0, 4), b: b.slice(0, 4), pass: thread.open && thread.plain && a.length > 2 && JSON.stringify(a) === JSON.stringify(b) };
 });
 
+
+await run('composer', desktop, async (page) => {
+  const st = () => page.evaluate(() => {
+    const c = document.querySelector('[data-fc-composer]'), tabs = document.querySelector('[role="tablist"] [role="tab"]')?.closest('[role="tablist"]');
+    const sec = document.querySelector('[data-testid="primaryColumn"] section');
+    const q = (s) => { const e = document.querySelector(s); return e ? e.offsetHeight : -1; };
+    const comp = document.getElementById('composer');
+    return { marked: !!c, composerH: comp ? comp.offsetHeight : -1, avatarH: q('[data-testid="composerAvatar"]'), toolBarH: q('[data-testid="toolBar"]'), postH: q('[data-testid="PostButton"]'), tabsH: tabs ? tabs.offsetHeight : -1, hostTop: sec ? Math.round(sec.getBoundingClientRect().top) : -1 };
+  });
+  const on = await st();
+  await page.click('#fc-gridtoggle'); await page.waitForTimeout(500);
+  const off = await st();
+  await page.click('#fc-gridtoggle'); await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    const old = document.getElementById('composer'), d = document.createElement('div');
+    d.id = 'composer'; d.style.height = '116px';
+    d.innerHTML = '<div style="display:flex"><div data-testid="composerAvatar" style="width:40px;height:40px;flex:none"></div><div><div data-testid="tweetTextarea_1">new</div><div data-testid="toolBar"><nav><div role="tablist"></div></nav><button data-testid="PostButton">Post</button></div></div></div>';
+    old.replaceWith(d);
+  });
+  await page.waitForTimeout(1200);
+  const rerendered = await st();
+  const hidden = (s) => s.marked && s.composerH === 0 && s.avatarH === 0 && s.toolBarH === 0 && s.postH === 0 && s.tabsH > 0;
+  return { on, off, rerendered, pass: hidden(on) && off.composerH > 0 && off.avatarH > 0 && off.toolBarH > 0 && off.postH > 0 && off.hostTop > on.hostTop && hidden(rerendered) };
+});
+
+await run('composerEarly', desktop, async (page) => {
+  await page.evaluate(() => {
+    const pc = document.querySelector('[data-testid="primaryColumn"]');
+    const sec = pc.querySelector('section'), tabs = pc.querySelector('[role="tablist"]');
+    if (sec) sec.remove(); if (tabs) tabs.remove();
+  });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(() => ({ marked: !!document.querySelector('[data-fc-composer]'), htmlHidden: getComputedStyle(document.documentElement).display === 'none', bodyVisible: document.body.offsetHeight > 0, htmlClass: document.documentElement.className }));
+  return { ...r, pass: !r.marked && !r.htmlHidden && r.bodyVisible };
+});
+
+await run('sidebarToggle', desktop, async (page) => {
+  const geom = () => page.evaluate(() => {
+    const h = document.querySelector('[data-fc-host]').getBoundingClientRect(), hdr = document.querySelector('header[role="banner"]');
+    return { left: Math.round(h.left), width: Math.round(h.width), header: getComputedStyle(hdr).display };
+  });
+  const before = await geom();
+  await page.click('#fc-navtoggle'); await page.waitForTimeout(600);
+  const hidden = await geom(); const s = await look(page);
+  await page.reload(); await page.waitForTimeout(2000);
+  const kept = await geom();
+  await page.click('#fc-navtoggle'); await page.waitForTimeout(600);
+  const restored = await geom();
+  return { before, hidden, s, kept, restored, pass: before.header !== 'none' && hidden.header === 'none' && hidden.left === 0 && hidden.width > before.width && kept.header === 'none' && restored.header !== 'none' && restored.left > 0 && good(s, 3) };
+});
+
 await run('gridOff', desktop, async (page) => {
   await page.click('#fc-gridtoggle'); await page.waitForTimeout(600);
   const off = () => page.evaluate(() => ({ host: !!document.querySelector('[data-fc-host]'), w: document.querySelector('[data-testid="cellInnerDiv"]').offsetWidth, vars: document.querySelectorAll('[style*="--fc-y"]').length, side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth }));

@@ -14,7 +14,7 @@ const checks = {}, info = {};
 // 1) Userscript, through the Aa panel.
 {
   const browser = await launch();
-  const { page, errors, close } = await open(browser, out, { viewport: { width: 1440, height: 900 } });
+  const { page, errors, close } = await open(browser, out, { viewport: { width: 1440, height: 900 } }, "window.GM_registerMenuCommand = (n, fn) => { window.__gmCalls = (window.__gmCalls || 0) + 1; window.__gmFn = fn; };");
   await page.click('#xab-fab');
   const state = () => page.evaluate(() => ({
     faces: [...document.fonts].map((f) => f.family.replace(/["']/g, '') + ' ' + f.weight + ' ' + f.status),
@@ -38,6 +38,23 @@ const checks = {}, info = {};
   info.video = await close(); await browser.close();
 }
 
+
+// 1b) Userscript panel builds once: open/close 3 times, one menu command, one fab/panel,
+//     and a value changed in storage while closed shows on reopen.
+{
+  const browser = await launch();
+  const { page, close } = await open(browser, out, { viewport: { width: 1440, height: 900 } }, "window.GM_registerMenuCommand = (n, fn) => { window.__gmCalls = (window.__gmCalls || 0) + 1; window.__gmFn = fn; };");
+  await page.waitForSelector('#xab-fab');
+  for (let i = 0; i < 3; i++) { await page.click('#xab-fab'); await page.waitForTimeout(300); await page.click('#xab-fab'); await page.waitForTimeout(300); }
+  await page.evaluate(() => localStorage.setItem('xab-chrome-store-v1', JSON.stringify({ fontSize: 24 })));
+  await page.waitForTimeout(300);
+  await page.click('#xab-fab'); await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({ calls: window.__gmCalls, fabs: document.querySelectorAll('#xab-fab').length, panels: document.querySelectorAll('#xab-panel').length, size: document.getElementById('xab-size').value }));
+  info.panelBuildOnce = r;
+  checks.panelBuildOnce = r.calls === 1 && r.fabs === 1 && r.panels === 1 && r.size === '24';
+  info.videoBuildOnce = await close(); await browser.close();
+}
+
 // 2) The built extension (dist/): what its background worker puts in the page.
 {
   const dist = process.env.DIST || path.join(root, 'dist'); // DIST=<folder>: another build
@@ -52,6 +69,31 @@ const checks = {}, info = {};
   await page.waitForSelector('[data-fc-host] article', { timeout: 10000 });
   const set = (v) => sw.evaluate((v) => chrome.storage.local.set(v), v);
   const css = () => page.evaluate(() => { const t = (document.getElementById('fc-x-font') || {}).textContent || ''; const b = t.match(/@font-face\s*\{[^}]*\}/g) || []; return { fam: (/font-family:\s*'([^']+)/.exec(t) || [])[1], n: b.length, inlined: b.filter((x) => /url\(data:font\/woff2/.test(x)).length, latin: b.some((x) => /U\+0+-0*FF/i.test(x)), viet: b.some((x) => /U\+1EA0-1EF9/i.test(x)) }; });
+  // Panel saves only the changed key: store out-of-range weight / letter spacing, change only size.
+  await set({ fontWeight: 800, letterSpacing: 3, fontSize: 16 });
+  await page.reload(); await page.waitForTimeout(2000);
+  await page.waitForSelector('#xab-fab', { timeout: 10000 });
+  await page.click('#xab-fab'); await page.waitForTimeout(300);
+  await page.fill('#xab-size', '20'); await page.locator('#xab-size').dispatchEvent('input'); await page.waitForTimeout(400);
+  const stored = await sw.evaluate(() => chrome.storage.local.get(['fontWeight', 'letterSpacing', 'fontSize']));
+  info.panelOnlyKey = stored;
+  checks.panelOnlyKey = stored.fontWeight === 800 && stored.letterSpacing === 3 && stored.fontSize === 20;
+  await page.click('#xab-fab'); await page.waitForTimeout(300); // close again for the next panel test
+  // Aa panel in the extension (real chrome.storage): change every control, check computed style, then reload.
+  await page.waitForSelector('#xab-fab', { timeout: 10000 });
+  await page.click('#xab-fab');
+  const computed = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector('[data-testid="tweetText"]')); return { fam: c.fontFamily, size: c.fontSize, weight: c.fontWeight, lh: c.lineHeight, ls: c.letterSpacing }; });
+  const panelSet = async (id, v, type) => { if (type === 'select') await page.selectOption(id, v); else { await page.fill(id, String(v)); await page.locator(id).dispatchEvent('input'); } await page.waitForTimeout(300); };
+  await panelSet('#xab-font', 'Geologica', 'select');
+  for (let i = 0; i < 40; i++) { if ((await css()).fam === 'Geologica') break; await page.waitForTimeout(250); }
+  await panelSet('#xab-size', 20); await panelSet('#xab-weight', '700', 'select'); await panelSet('#xab-lh', 1.8); await panelSet('#xab-ls', 1.2);
+  const afterPanel = await computed();
+  await page.reload(); await page.waitForTimeout(2500);
+  const afterReload = await computed();
+  info.panel = { afterPanel, afterReload };
+  checks.panel = /Geologica/.test(afterPanel.fam) && afterPanel.size === '20px' && afterPanel.weight === '700' && afterPanel.lh === '36px' && afterPanel.ls === '1.2px'
+    && /Geologica/.test(afterReload.fam) && afterReload.size === '20px' && afterReload.weight === '700' && afterReload.lh === '36px' && afterReload.ls === '1.2px';
+
   const bad = [];
   for (const f of FONTS) {
     await set({ fontFamily: f });
