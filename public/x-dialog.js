@@ -6,11 +6,32 @@
 // Inside the frame x-masonry.js sets html.fc-read, which hides both side bars.
 (function () {
   'use strict';
-  if (window.top !== window) return;
+  // Esc closes X's own menu or viewer first, when one is really on screen (X also keeps
+  // drawers with role="dialog" on the page: they do not count).
+  function overlayOpen() {
+    return [].some.call(document.querySelectorAll('[aria-modal="true"], [role="menu"]'), function (e) { return e.id !== 'fc-dialog' && e.getClientRects().length > 0; });
+  }
+  function onEsc(getDialog) {
+    window.addEventListener('keydown', function (e) {
+      var d = e.key === 'Escape' && !e.isComposing && getDialog();
+      if (!d || overlayOpen()) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      d.close();
+    }, true);
+  }
+  if (window.top !== window) { // keys in the frame do not reach the dialog
+    onEsc(function () { try { return window.frameElement.id === 'fc-dialog-frame' && window.frameElement.closest('dialog'); } catch (e) { return null; } });
+    return;
+  }
   var MIN_WIDTH = 700; // below this X's own full page is already the best view
   var POST = /^\/\w+\/(status|article)\/\d+\/?$/;
   var dlg = null, backKey = null;
   var refused = false; // X refused the frame: leave the next clicks to X
+
+  // Width of the dialog, from the Aa panel.
+  var width = 900;
+  chrome.storage.local.get({ xDialogWidth: width }, function (v) { width = v.xDialogWidth; });
+  chrome.storage.onChanged.addListener(function (c, area) { if (area === 'local' && c.xDialogWidth) width = c.xDialogWidth.newValue || 900; });
 
   // The post's address when this click means "open the post", else ''.
   function postUrl(e) {
@@ -76,6 +97,7 @@
   function open(url) {
     var d = dlg = document.createElement('dialog');
     d.id = 'fc-dialog';
+    d.style.setProperty('--fc-dialog-w', width + 'px');
     d.style.background = getComputedStyle(document.body).backgroundColor;
     var x = document.createElement('button');
     x.type = 'button'; x.id = 'fc-dialog-close'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Close');
@@ -99,7 +121,6 @@
     });
     f.src = url;
     d.append(f, x);
-    d.addEventListener('click', function (e) { if (e.target === d) close(); }); // backdrop
     d.addEventListener('close', function () { d.remove(); if (dlg === d) dlg = null; });
     document.body.append(d);
     d.showModal();
@@ -123,7 +144,16 @@
     }
   }
 
+  onEsc(function () { return dlg; });
   window.addEventListener('click', function (e) {
+    if (dlg) { // a click outside closes it, and does nothing else
+      var r = dlg.getBoundingClientRect();
+      if (e.isTrusted && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        close();
+      }
+      return;
+    }
     var url = e.isTrusted && postUrl(e);
     if (!url) return;
     e.preventDefault(); e.stopImmediatePropagation();

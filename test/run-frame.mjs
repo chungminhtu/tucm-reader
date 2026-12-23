@@ -61,7 +61,7 @@ async function run(name, worker) {
     res.otherSite = page.frames().filter((x) => x.parentFrame()).map((x) => x.url());
   } catch (e) { res.error = e.message.split('\n')[0]; }
   const v = page.video(); await ctx.close(); server.close(); res.video = await v.path();
-  res.pass = !res.error && res.worker === !!worker && res.dialog === 1400 && res.shown && res.page === '/home' && res.text > 1300 && !res.otherSite.some((u) => /x\.com/.test(u));
+  res.pass = !res.error && res.worker === !!worker && res.dialog === 900 && res.shown && res.page === '/home' && res.text > 850 && !res.otherSite.some((u) => /x\.com/.test(u));
   return res;
 }
 

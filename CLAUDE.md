@@ -29,7 +29,8 @@ Userscript-only glue: `userscript/shim.js` (chrome.* → GM_*).
 2. `npm run build` AND `python3 userscript/build.py` (commit `userscript/dist/x-masonry.user.js`).
 3. Run ALL test suites (headless, real-time video): `node test/run-adblock.mjs`,
    `node test/run-masonry-mobile.mjs`, `node test/run-masonry-devices.mjs`,
-   `node test/run-fonts.mjs`, `node test/run-frame.mjs`.
+   `node test/run-fonts.mjs`, `node test/run-frame.mjs`,
+   `node test/run-autoupdate.mjs` (5 minutes, real one-minute alarm; run it in parallel).
    When X itself is involved, also `node test/live-x.mjs` (real x.com, READ-ONLY, logged-in
    test profile `~/.cache/tucm-x-profile`; never click X controls or post).
 4. Commit + push.
@@ -49,9 +50,11 @@ When any code change is finished, ALWAYS do this automatically, without asking:
 3. `git commit` the changed source (not the unrelated pre-existing
    `package-lock.json` unless asked).
 4. `git push`.
-5. DEPLOY at once (all the way): in `/Volumes/DATA/TOOLS/x-adblock-edge/dist` add the symlink
-   `tucm-reader-<version>.zip -> .../release/crx-tucm-reader-<version>.zip` and repoint
-   `tucm-reader-latest.zip` to it (`update` -> `dist/` and `x-masonry.user.js` already point here).
+5. DEPLOY at once (all the way): `node scripts/deploy.mjs`, only after ALL suites pass. It links
+   `tucm-reader-<version>.zip` and `tucm-reader-latest.zip` in `/Volumes/DATA/TOOLS/x-adblock-edge/dist`
+   and writes `dist/ready.json`: the owner's Chrome on this Mac loads `dist/` itself and then
+   updates by itself within about a minute. Every build deletes `ready.json`, so an untested
+   build is not picked up; run deploy again after any rebuild.
    Then check `curl` of NetBird `:7445` and LAN `:7446` shows the new version.
 
 Build EVERY target on every change: `npm run build` AND `python3 userscript/build.py`.

@@ -74,11 +74,14 @@ html.fc-multi [data-testid="primaryColumn"] [data-testid="cellInnerDiv"] {
   height: var(--fc-h, auto) !important;
   overflow: visible !important;
   transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;
+  pointer-events: none; /* the wrapper may reach over another card: only its content takes clicks */
+}
+html.fc-multi [data-testid="primaryColumn"] [data-testid="cellInnerDiv"] > * {
+  pointer-events: auto;
 }
 /* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */
 html.fc-multi [data-testid="cellInnerDiv"][data-xab-hidden] {
   display: block !important;
-  pointer-events: none !important; /* never over a visible card's buttons */
 }
 html.fc-multi [data-testid="cellInnerDiv"][data-xab-hidden] > * {
   display: none !important;
@@ -88,6 +91,17 @@ html.fc-multi [data-fc-card] > div {
   box-sizing: border-box;
   border: 1px solid rgba(128, 128, 128, 0.25) !important;
   border-radius: 14px;
+}
+/* Posts X joins with a line: one card, one under the other. */
+html.fc-multi [data-fc-joined] > div {
+  border-top: 0 !important;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+html.fc-multi [data-fc-joined-next] > div {
+  border-bottom: 0 !important;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 html.fc-multi [data-fc-host] article {
   border-radius: 14px;
@@ -240,7 +254,7 @@ html, body {
 /* A post opened over the page (public/x-dialog.js): X's own post page in a frame. */
 #fc-dialog {
   box-sizing: border-box;
-  width: max(min(720px, 94vw), calc(100vw - 200px));
+  width: max(min(600px, 94vw), min(var(--fc-dialog-w, 900px), calc(100vw - 200px)));
   height: 94vh;
   max-width: none;
   max-height: none;

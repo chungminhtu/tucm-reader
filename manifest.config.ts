@@ -52,11 +52,17 @@ export default defineManifest({
     // Shared post dialog.
     js: ['public/x-dialog.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
+    run_at: 'document_start', // its Esc and click listeners must come before X's
+    all_frames: true, // Esc inside the dialog's frame
+  }, {
+    js: ['public/x-update.js'],
+    matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',
   }],
   permissions: [
     'storage',
     'tabs',
+    'alarms', // auto update check
     'declarativeNetRequestWithHostAccess',
   ],
   // X sends "X-Frame-Options: deny" to a logged-in frame. For X's own frames only,

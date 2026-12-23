@@ -117,7 +117,7 @@ await run('notInterested', desktop, async (page) => {
 
 await run('rows', desktop, async (page) => {
   await page.click('#fc-layout'); await page.waitForTimeout(600);
-  const tops = await page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article') && c.offsetParent).slice(0, 6).map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
+  const tops = await page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article') && c.offsetParent && !c.hasAttribute('data-joined') && !c.hasAttribute('data-xab-hidden')).slice(0, 6).map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
   const s = await look(page);
   return { tops, s, pass: tops[0] === tops[1] && tops[2] === tops[3] && tops[4] === tops[5] && tops[2] > tops[0] && s.overlaps === 0 && s.miss === 0 };
 });
@@ -238,21 +238,43 @@ await run('dialog', desktop, async (page) => {
   r.back = await openTime(); await page.goBack(); await page.waitForTimeout(400); r.back = r.back && !(await isOpen());
   r.backdrop = await openTime(); await page.mouse.click(20, 450); await page.waitForTimeout(200); r.backdrop = r.backdrop && !(await isOpen());
   r.esc = await openTime(); await page.frames().at(-1).click('#thread'); await page.keyboard.press('Escape'); await page.waitForTimeout(200); r.esc = r.esc && !(await isOpen());
+  // Esc also when X stops every key itself, with the focus outside the frame, and at once.
+  await page.evaluate(() => window.addEventListener('keydown', (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, true));
+  r.esc2 = await openTime(); await page.keyboard.press('Escape'); await page.waitForTimeout(200); r.esc2 = r.esc2 && !(await isOpen());
   r.same = before === await pos();
   await page.evaluate(() => { window.__hits.length = 0; });
   await page.mouse.click(...await spot('[data-testid="like"]')); await page.waitForTimeout(200);
   r.like = await page.evaluate(() => window.__hits.length === 1 && window.__hits[0].trusted && !document.getElementById('fc-dialog'));
   const n = r.inside;
-  return { ...r, pass: n.post && !n.nav && !n.side && n.w === 1238 && n.shown && !n.over && !n.buttons && n.font && r.x && r.back && r.backdrop && r.esc && r.same && r.like };
+  return { ...r, pass: n.post && !n.nav && !n.side && n.w === 898 && n.shown && !n.over && !n.buttons && n.font && r.x && r.back && r.backdrop && r.esc && r.esc2 && r.same && r.like };
 });
 
-// The article card opens the dialog too, 100px free on each side.
+// The article card opens the dialog too: 900px, then the width set in the Aa panel.
 await run('articleDialog', { viewport: { width: 2056, height: 1000 } }, async (page) => {
   await page.click('#card [data-testid="article-cover-image"]'); await page.waitForTimeout(1500);
   const frame = page.frames().find((f) => /\/status\/1003$/.test(f.url()));
   const s = frame && await frame.evaluate(() => ({ col: document.querySelector('[data-testid="primaryColumn"]').offsetWidth, text: document.querySelector('[data-testid="twitterArticleRichTextView"]').offsetWidth, over: document.documentElement.scrollWidth > innerWidth }));
   await page.screenshot({ path: path.join(root, 'artifacts/article-dialog-2056.png') });
-  return { ...s, path: new URL(page.url()).pathname, pass: !!s && s.col === 1854 && s.text >= 1800 && !s.over && page.url().endsWith('/home') };
+  await page.click('#fc-dialog-close'); await page.click('#xab-fab'); await page.fill('#xab-dialog-w', '1200'); await page.click('#xab-fab');
+  await page.click('#card [data-testid="article-cover-image"]'); await page.waitForTimeout(1000);
+  const set = await page.evaluate(() => document.getElementById('fc-dialog').offsetWidth);
+  return { ...s, set, path: new URL(page.url()).pathname, pass: !!s && s.col === 898 && s.text >= 850 && set === 1200 && !s.over && page.url().endsWith('/home') };
+});
+
+// Posts X joins with a line stay one under the other, touching, in both layouts.
+await run('joinedPosts', { viewport: { width: 1900, height: 1000 } }, async (page) => {
+  const pairs = () => page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > [data-joined]')].map((c) => {
+    const p = [...c.parentElement.children].find((x) => +x.__it.id === +c.__it.id - 1); if (!p) return null;
+    const a = p.firstElementChild.getBoundingClientRect(), b = c.firstElementChild.getBoundingClientRect();
+    return [c.__it.id, Math.round(b.left - a.left), Math.round(b.top - a.bottom)];
+  }).filter(Boolean));
+  const r = { masonry: await pairs(), marks: await page.evaluate(() => [document.querySelectorAll('[data-fc-joined]').length, document.querySelectorAll('[data-joined]').length]) };
+  await page.screenshot({ path: path.join(root, 'artifacts/joined-posts.png') });
+  await page.mouse.move(900, 500); for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, 450); await page.waitForTimeout(120); }
+  await page.waitForTimeout(500); r.scrolled = await pairs(); r.look = await look(page);
+  await page.click('#fc-layout'); await page.waitForTimeout(500); r.rows = await pairs(); r.rowsOverlaps = (await look(page)).overlaps;
+  const good = (l) => l.length > 1 && l.every((x) => x[1] === 0 && Math.abs(x[2]) <= 1);
+  return { ...r, pass: good(r.masonry) && good(r.scrolled) && good(r.rows) && r.marks[0] === r.marks[1] && r.look.overlaps === 0 && r.look.cols > 2 && r.rowsOverlaps === 0 };
 });
 
 // X refuses the frame (userscript, logged in): the post opens in the page with no reload,

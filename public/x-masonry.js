@@ -24,10 +24,6 @@
   var inDialog = window.top !== window;
   if (inDialog) {
     try { if (window.frameElement.id !== 'fc-dialog-frame') return; } catch (e) { return; }
-    // Keys in the frame do not reach the dialog. Esc closes X's own menu or viewer first.
-    window.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !document.querySelector('[role="dialog"], [role="menu"]')) window.frameElement.closest('dialog').close();
-    }, true);
   }
   var GAP = 10; // px between cards (4 on a phone, see measure)
   var HOLD = 1000; // ms a remounted card keeps its known height while X fills it again
@@ -139,7 +135,7 @@
       for (i = 0; i < n; i++) {
         if (recs[i] && byEl.get(cells[i]) === recs[i]) continue;
         if (recs[i]) { recs[i].hold = Date.now() + HOLD; recs[i].since = Date.now(); } // remount restarts the fill clock: time unmounted must not count
-        else recs[i] = { key: keys[i], col: -1, pinned: false, hold: 0, gone: false, settled: false, since: 0, h: 0, y: 0, base: 0 };
+        else recs[i] = { key: keys[i], col: -1, pinned: false, hold: 0, gone: false, up: false, down: false, joined: false, settled: false, since: 0, h: 0, y: 0, base: 0 };
         recs[i].el = cells[i];
         byEl.set(cells[i], recs[i]);
       }
@@ -165,27 +161,39 @@
   // running max of y. It grows by at least 1px per cell, so every known cell has its
   // own offset (see presize).
   function place(pinLimit) {
-    var bottoms = [], i, c, rec, base = -1;
+    var bottoms = [], i, c, rec, base = -1, prev = null; // prev: the last card with a height
+    for (i = 0; i < order.length; i++) {
+      rec = order[i];
+      rec.joined = !!(rec.h && prev && (rec.up || prev.down));
+      if (rec.h) prev = rec;
+    }
+    prev = null;
     for (c = 0; c < cols; c++) bottoms.push(0);
     if (layoutMode === 'rows') {
       var n = 0, top = 0, end = 0;
       for (i = 0; i < order.length; i++) {
         rec = order[i];
+        if (rec.joined) { // under the card it belongs to, in the same slot
+          rec.col = prev.col; rec.y = prev.y + prev.h; base = rec.base = Math.max(base + 1, rec.y);
+          end = Math.max(end, rec.y + rec.h + GAP); prev = rec;
+          continue;
+        }
         if (n === cols && rec.h) { n = 0; top = end; }
         rec.col = Math.min(n, cols - 1); rec.y = top; base = rec.base = Math.max(base + 1, top);
-        if (rec.h) { n++; end = Math.max(end, top + rec.h + GAP); }
+        if (rec.h) { n++; end = Math.max(end, top + rec.h + GAP); prev = rec; }
       }
       return Math.max(base + 1, end);
     }
     for (i = 0; i < order.length; i++) {
       rec = order[i];
-      if (!rec.pinned || rec.col >= cols) {
+      if (rec.joined) { rec.col = prev.col; bottoms[rec.col] -= GAP; } // right under the card it belongs to
+      else if (!rec.pinned || rec.col >= cols) {
         rec.col = 0;
         for (c = 1; c < cols; c++) if (bottoms[c] < bottoms[rec.col]) rec.col = c;
       }
       rec.y = bottoms[rec.col];
       base = rec.base = Math.max(base + 1, rec.y);
-      if (rec.h) bottoms[rec.col] += rec.h + GAP;
+      if (rec.h) { bottoms[rec.col] += rec.h + GAP; prev = rec; }
       // A card the user has seen keeps its column, so it never jumps sideways.
       if (rec.y < pinLimit) rec.pinned = true;
     }
@@ -211,6 +219,7 @@
       if (rec.key === 'x:') rec.hold = 0; // an empty cell has nothing to fill
       var held = rec.hold > Date.now();
       rec.gone = cell.hasAttribute('data-xab-hidden') || (rec.gone && held);
+      if (h > 1 && !held) { var links = linksOf(cell); rec.up = links.up; rec.down = links.down; }
       if (h <= 1 || rec.gone) h = 0; // X's empty separators and hidden ads take no room
       // While X fills a remounted card it is first shorter, or for a moment taller.
       if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { h = rec.h; relayoutSoon(rec.hold); }
@@ -235,6 +244,11 @@
     for (i = 0; i < mounted.length; i++) {
       rec = mounted[i];
       var after = i + 1 < mounted.length ? mounted[i + 1].base : (next < order.length ? order[next].base : end);
+      var joinedNext = false;
+      for (var q = order.indexOf(rec) + 1; q < order.length && !order[q].h; q++);
+      if (rec.h && order[q]) joinedNext = order[q].joined;
+      if (rec.el.hasAttribute('data-fc-joined') !== rec.joined) rec.el.toggleAttribute('data-fc-joined', rec.joined);
+      if (rec.el.hasAttribute('data-fc-joined-next') !== joinedNext) rec.el.toggleAttribute('data-fc-joined-next', joinedNext);
       setVar(rec.el, '--fc-x', rec.col * (colW + GAP) + 'px');
       setVar(rec.el, '--fc-y', rec.y + shift + 'px');
       setVar(rec.el, '--fc-h', after - rec.base + 'px');
@@ -312,6 +326,23 @@
     var thumb = art.querySelector('[data-testid="testCondensedMedia"]');
     if (thumb && !tagged.has(thumb)) { tagged.add(thumb); thumb.parentElement.setAttribute('data-fc-condensed', ''); }
     tagPosts(cell);
+  }
+  // X joins the posts of one conversation with a 2px line in the avatar column: above the
+  // avatar = belongs to the cell before, below it = the next cell belongs to this one.
+  function isLine(e) {
+    if (e.firstElementChild || e.offsetWidth < 1 || e.offsetWidth > 3) return false;
+    var c = getComputedStyle(e).backgroundColor;
+    return c !== 'transparent' && !/, 0\)$/.test(c);
+  }
+  function hasLine(root) { return [].some.call(root.querySelectorAll('div'), isLine); }
+  function linksOf(cell) {
+    var art = cell.querySelector('article'), av = art && art.querySelector('[data-testid="Tweet-User-Avatar"]');
+    if (!av || av.closest('div[role="link"]')) return { up: false, down: false };
+    var up = false;
+    for (var n = av.parentElement; n && n !== art && !up; n = n.parentElement) {
+      for (var p = n.previousElementSibling; p && !up; p = p.previousElementSibling) up = hasLine(p);
+    }
+    return { up: up, down: hasLine(av.parentElement) };
   }
   var soon = 0;
   function relayoutSoon(at) {

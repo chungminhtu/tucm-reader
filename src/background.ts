@@ -69,3 +69,48 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return false;
 });
 
+
+// Auto update. The extension is loaded from a folder, so Chrome never updates it: once a
+// minute, look in that folder for a released build (scripts/deploy.mjs writes ready.json
+// after the tests), reload the extension, then the X tabs, which still run the old scripts.
+const X_TABS = { url: ['https://x.com/*', 'https://twitter.com/*'] };
+
+async function readOwn(file: string) {
+  return (await fetch(chrome.runtime.getURL(file), { cache: 'no-store' })).json();
+}
+
+async function xInUse(): Promise<boolean> {
+  const tabs = await chrome.tabs.query(X_TABS);
+  // No answer = a tab without our script (asleep or older): nothing to disturb.
+  const answers = await Promise.all(tabs.map((t) => chrome.tabs.sendMessage(t.id!, { type: 'X_BUSY' }, { frameId: 0 }).catch(() => false)));
+  return answers.some(Boolean);
+}
+
+async function checkUpdate(): Promise<void> {
+  try {
+    const { version } = await readOwn('ready.json');
+    if (version === chrome.runtime.getManifest().version) return;
+    const { updateTried } = await chrome.storage.local.get('updateTried');
+    if (updateTried === version) return; // reloaded for it before: never loop
+    const info = await readOwn('update.json');
+    if (info.version !== version) return;
+    for (const f of info.files) if (!(await fetch(chrome.runtime.getURL(f), { cache: 'no-store' })).ok) return;
+    if (await xInUse()) return;
+    await chrome.storage.local.set({ updateTried: version, updateReloadTabs: true });
+    chrome.runtime.reload();
+  } catch {
+    // no released build in the folder, or it is being written: next minute
+  }
+}
+
+async function startAutoUpdate(): Promise<void> {
+  const { updateReloadTabs } = await chrome.storage.local.get('updateReloadTabs');
+  if (updateReloadTabs) {
+    await chrome.storage.local.remove('updateReloadTabs');
+    for (const t of await chrome.tabs.query(X_TABS)) if (!t.discarded) chrome.tabs.reload(t.id!);
+  }
+  if (!(await chrome.alarms.get('update'))) chrome.alarms.create('update', { periodInMinutes: 1 });
+}
+
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'update') checkUpdate(); });
+startAutoUpdate();
