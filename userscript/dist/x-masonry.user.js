@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1223.1504
+// @version      2026.1223.1515
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -1288,7 +1288,17 @@ const chrome = (() => {
     x.type = 'button'; x.id = 'fc-dialog-close'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Close');
     x.addEventListener('click', close);
     var f = document.createElement('iframe');
-    f.id = 'fc-dialog-frame'; f.src = url;
+    f.id = 'fc-dialog-frame';
+    // X serves X-Frame-Options: DENY to logged-in frame requests (browser console:
+    // "Refused to display ... in a frame"). Detect it on load/error and fall back
+    // to the full page at once instead of sitting on a blank dialog.
+    var blocked = function () { if (dlg === d) { close(); location.assign(url); } };
+    f.addEventListener('error', blocked);
+    f.addEventListener('load', function () {
+      var doc = null; try { doc = f.contentDocument; } catch (e) { /* cross-origin */ }
+      if (!doc) blocked();
+    });
+    f.src = url;
     d.append(f, x);
     d.addEventListener('click', function (e) { if (e.target === d) close(); }); // backdrop
     d.addEventListener('close', function () { d.remove(); if (dlg === d) dlg = null; });
