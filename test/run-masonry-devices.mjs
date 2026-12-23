@@ -210,14 +210,14 @@ await run('readPage', { viewport: { width: 1680, height: 900 } }, async (page) =
     const c = document.querySelector('[data-testid="primaryColumn"]').getBoundingClientRect(), w = (s) => document.querySelector(s).offsetWidth;
     return { off: Math.abs(c.left - (document.documentElement.clientWidth - c.width) / 2) <= 1, w: c.width, nav: w('header[role="banner"]'), side: w('[data-testid="sidebarColumn"]'), over: document.documentElement.scrollWidth > document.documentElement.clientWidth };
   });
-  const ok = (g, w = 600) => g.off && g.w === w && !g.nav && !g.side && !g.over, r = {};
+  const ok = (g, w = 1480) => g.off && g.w === w && !g.nav && !g.side && !g.over, r = {};
   await page.goto('https://x.com/u/status/1000'); await page.waitForTimeout(800); r.post = await geom();
   await page.goBack(); await page.waitForTimeout(1200);
   r.home = await page.evaluate(() => ({ nav: document.querySelector('header[role="banner"]').offsetWidth, read: document.documentElement.classList.contains('fc-read') }));
   await page.goto('https://x.com/u/article/2000'); await page.waitForTimeout(800); r.article = await geom();
   await page.setViewportSize({ width: 700, height: 900 }); await page.waitForTimeout(500); r.narrow = await geom();
   await page.goto('https://x.com/u'); await page.waitForTimeout(800); r.profile = await geom();
-  return { ...r, pass: ok(r.post) && ok(r.article, 1680) && ok(r.narrow, 700) && r.home.nav > 0 && !r.home.read && r.profile.nav > 0 };
+  return { ...r, pass: ok(r.post) && ok(r.article) && ok(r.narrow, 600) && r.home.nav > 0 && !r.home.read && r.profile.nav > 0 };
 });
 
 // A click on a post opens X's own post page in a dialog; the grid stays behind it untouched.
@@ -243,16 +243,16 @@ await run('dialog', desktop, async (page) => {
   await page.mouse.click(...await spot('[data-testid="like"]')); await page.waitForTimeout(200);
   r.like = await page.evaluate(() => window.__hits.length === 1 && window.__hits[0].trusted && !document.getElementById('fc-dialog'));
   const n = r.inside;
-  return { ...r, pass: n.post && !n.nav && !n.side && n.w === 600 && n.shown && !n.over && !n.buttons && n.font && r.x && r.back && r.backdrop && r.esc && r.same && r.like };
+  return { ...r, pass: n.post && !n.nav && !n.side && n.w === 1238 && n.shown && !n.over && !n.buttons && n.font && r.x && r.back && r.backdrop && r.esc && r.same && r.like };
 });
 
-// The article card opens the dialog too, three times as wide as X's column.
+// The article card opens the dialog too, 100px free on each side.
 await run('articleDialog', { viewport: { width: 2056, height: 1000 } }, async (page) => {
   await page.click('#card [data-testid="article-cover-image"]'); await page.waitForTimeout(1500);
   const frame = page.frames().find((f) => /\/status\/1003$/.test(f.url()));
   const s = frame && await frame.evaluate(() => ({ col: document.querySelector('[data-testid="primaryColumn"]').offsetWidth, text: document.querySelector('[data-testid="twitterArticleRichTextView"]').offsetWidth, over: document.documentElement.scrollWidth > innerWidth }));
   await page.screenshot({ path: path.join(root, 'artifacts/article-dialog-2056.png') });
-  return { ...s, path: new URL(page.url()).pathname, pass: !!s && s.col >= 1780 && s.text >= 1700 && !s.over && page.url().endsWith('/home') };
+  return { ...s, path: new URL(page.url()).pathname, pass: !!s && s.col === 1854 && s.text >= 1800 && !s.over && page.url().endsWith('/home') };
 });
 
 // X refuses the frame (userscript, logged in): the post opens in the page with no reload,

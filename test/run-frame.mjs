@@ -46,6 +46,6 @@ try {
   res.otherSite = page.frames().filter((x) => x.parentFrame()).map((x) => x.url());
 } catch (e) { res.error = e.message; }
 await ctx.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });
-const ok = !res.error && res.dialog?.path === '/home' && res.dialog.w >= 1790 && /status\/1003$/.test(res.frame?.url) && res.frame.text >= 1700 && !res.otherSite.some((u) => /x\.com/.test(u));
+const ok = !res.error && res.dialog?.path === '/home' && res.dialog.w === 1856 && /status\/1003$/.test(res.frame?.url) && res.frame.text >= 1800 && !res.otherSite.some((u) => /x\.com/.test(u));
 console.log(JSON.stringify(res, null, 1)); console.log('Video:', video && await video.path()); console.log(ok ? 'PASS' : 'FAIL');
 process.exit(ok ? 0 : 1);

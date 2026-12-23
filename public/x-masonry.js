@@ -411,25 +411,25 @@
   function applyNavHidden() {
     document.documentElement.classList.toggle('fc-nav-off', navHidden);
   }
-  // An X Article is open (its own page, or inside its post's page): x.css gives it three
-  // times X's column. Marks the wrappers between the text and the column.
-  var ARTICLE = '[data-testid="twitterArticleRichTextView"], [data-testid="longformRichTextComponent"], [data-testid="twitterArticleReadView"]';
-  function tagArticle(read) {
-    var col = read && document.querySelector('[data-testid="primaryColumn"]');
-    var found = col ? col.querySelectorAll(ARTICLE) : [];
-    var on = found.length > 0 || (!!col && /^\/\w+\/article\/\d+/.test(location.pathname));
-    document.documentElement.classList.toggle('fc-article', on);
-    if (inDialog) window.frameElement.closest('dialog').classList.toggle('fc-article', on);
-    for (var i = 0; i < found.length; i++) {
-      for (var n = found[i]; n && n !== col && !n.hasAttribute('data-fc-article'); n = n.parentElement) n.setAttribute('data-fc-article', '');
-    }
+  // A post or article is open: x.css widens X's column. Marks the wrappers between the
+  // column and its list or article body, which may carry X's 600px limit too.
+  var BODY = '[data-testid="twitterArticleRichTextView"], [data-testid="longformRichTextComponent"], [data-testid="twitterArticleReadView"]';
+  function tagRead() {
+    var col = document.querySelector('[data-testid="primaryColumn"]');
+    if (!col) return;
+    var found = [].slice.call(col.querySelectorAll(BODY)), cell = col.querySelector(CELL);
+    if (cell) found.push(cell.parentElement);
+    found.forEach(function (n) {
+      for (; n && n !== col && !n.hasAttribute('data-fc-read'); n = n.parentElement) n.setAttribute('data-fc-read', '');
+    });
   }
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
     var on = !inDialog && !gridOff && isHome(), root = document.documentElement;
     // A post or article page: x.css hides both side bars, X's own page stays as it is.
     root.classList.toggle('fc-read', inDialog || /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
-    tagArticle(root.classList.contains('fc-read'));
+    root.classList.toggle('fc-framed', inDialog);
+    if (root.classList.contains('fc-read')) tagRead();
     if (on !== root.classList.contains('fc-home')) {
       // Set before X renders the list, so its first measurement is already right.
       root.classList.toggle('fc-home', on);
