@@ -52,6 +52,8 @@ When any code change is finished, ALWAYS do this automatically, without asking:
 4. `git push`.
 5. DEPLOY at once (all the way): `node scripts/deploy.mjs`, only after ALL suites pass. It links
    `tucm-reader-<version>.zip` and `tucm-reader-latest.zip` in `/Volumes/DATA/TOOLS/x-adblock-edge/dist`
+   publishes the public GitHub release (fixed link for any machine:
+   `https://github.com/chungminhtu/tucm-reader/releases/latest/download/tucm-reader.zip`),
    and writes `dist/ready.json`: the owner's Chrome on this Mac loads `dist/` itself and then
    updates by itself within about a minute. Every build deletes `ready.json`, so an untested
    build is not picked up; run deploy again after any rebuild.
