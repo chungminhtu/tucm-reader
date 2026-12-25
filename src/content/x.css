@@ -33,11 +33,11 @@ html.fc-nav-off header[role="banner"] {
   /* A reading column of 750px on a big screen. In the dialog it fills the dialog,
      which has its own width. */
   html.fc-read [data-testid="primaryColumn"] {
-    width: min(750px, 100%) !important;
-    max-width: none !important;
+    width: 100% !important;
+    max-width: 750px !important; /* not width: X's column grows (flex) past any width */
   }
   html.fc-read.fc-framed [data-testid="primaryColumn"] {
-    width: 100% !important;
+    max-width: none !important;
   }
   html.fc-read [data-fc-read] {
     box-sizing: border-box !important;
