@@ -204,20 +204,20 @@ await run('sidebarButtonShown', desktop, async (page) => {
   return { withBottomBar, narrow, pass: withBottomBar && narrow };
 });
 
-// A post or article page: both side bars gone, X's own column same width, centred.
+// A post or article page: both side bars gone, X's own column 750px wide (all of a smaller window), centred.
 await run('readPage', { viewport: { width: 1680, height: 900 } }, async (page) => {
   const geom = () => page.evaluate(() => {
     const c = document.querySelector('[data-testid="primaryColumn"]').getBoundingClientRect(), w = (s) => document.querySelector(s).offsetWidth;
     return { off: Math.abs(c.left - (document.documentElement.clientWidth - c.width) / 2) <= 1, w: c.width, nav: w('header[role="banner"]'), side: w('[data-testid="sidebarColumn"]'), over: document.documentElement.scrollWidth > document.documentElement.clientWidth };
   });
-  const ok = (g, w = 1480) => g.off && g.w === w && !g.nav && !g.side && !g.over, r = {};
+  const ok = (g, w = 750) => g.off && g.w === w && !g.nav && !g.side && !g.over, r = {};
   await page.goto('https://x.com/u/status/1000'); await page.waitForTimeout(800); r.post = await geom();
   await page.goBack(); await page.waitForTimeout(1200);
   r.home = await page.evaluate(() => ({ nav: document.querySelector('header[role="banner"]').offsetWidth, read: document.documentElement.classList.contains('fc-read') }));
   await page.goto('https://x.com/u/article/2000'); await page.waitForTimeout(800); r.article = await geom();
   await page.setViewportSize({ width: 700, height: 900 }); await page.waitForTimeout(500); r.narrow = await geom();
   await page.goto('https://x.com/u'); await page.waitForTimeout(800); r.profile = await geom();
-  return { ...r, pass: ok(r.post) && ok(r.article) && ok(r.narrow, 600) && r.home.nav > 0 && !r.home.read && r.profile.nav > 0 };
+  return { ...r, pass: ok(r.post) && ok(r.article) && ok(r.narrow, 700) && r.home.nav > 0 && !r.home.read && r.profile.nav > 0 };
 });
 
 // A click on a post opens X's own post page in a dialog; the grid stays behind it untouched.

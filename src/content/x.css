@@ -30,10 +30,10 @@ html.fc-nav-off header[role="banner"] {
   html.fc-read [data-testid="primaryColumn"] {
     margin: 0 auto !important;
   }
-  /* 100px free on each side, never narrower than X's own 600px. In the dialog the
-     dialog itself keeps the margin. */
+  /* A reading column of 750px on a big screen. In the dialog it fills the dialog,
+     which has its own width. */
   html.fc-read [data-testid="primaryColumn"] {
-    width: max(min(600px, 100%), calc(100% - 200px)) !important;
+    width: min(750px, 100%) !important;
     max-width: none !important;
   }
   html.fc-read.fc-framed [data-testid="primaryColumn"] {
