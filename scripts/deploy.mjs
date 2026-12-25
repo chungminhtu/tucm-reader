@@ -1,7 +1,7 @@
 // Releases the build in dist/ after the tests passed: links the zip on the download server
 // publishes the public GitHub release (fixed links: releases/latest/download/tucm-reader.zip
 // and x-masonry.user.js), and writes dist/ready.json, which makes the extensions loaded from
-// dist/ update themselves.
+// dist/ update themselves; then sends the build to the Air's copy.
 // Usage, after commit and push: node scripts/deploy.mjs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -31,3 +31,13 @@ else {
 }
 fs.writeFileSync(path.join(root, 'dist/ready.json'), JSON.stringify({ version }));
 console.log('released', version);
+
+// The Air's Chrome loads its own copy of dist/: send it the build, ready.json last, so its
+// updater never sees half a build. The release stands when the Air is off.
+const air = 'air-nb', airDir = '/Volumes/DATA/TUCM/tucm-reader', ssh = ['-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes'];
+try {
+  run('ssh', ...ssh, air, `test -f ${airDir}/manifest.json && rm -f ${airDir}/ready.json`);
+  run('rsync', '-a', '--delete', '--exclude=/ready.json', '--exclude=/_metadata', '-e', ['ssh', ...ssh].join(' '), 'dist/', `${air}:${airDir}/`);
+  run('rsync', '-a', '-e', ['ssh', ...ssh].join(' '), 'dist/ready.json', `${air}:${airDir}/ready.json`);
+  console.log('sent to the Air', version);
+} catch (e) { console.error('NOT sent to the Air, run deploy again when it is on:', e.message); }
