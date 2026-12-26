@@ -56,12 +56,18 @@ async function run(name, worker) {
     res.shown = await page.evaluate(() => { const f = document.getElementById('fc-dialog-frame'); return !!f && getComputedStyle(f).opacity === '1'; });
     res.page = await page.evaluate(() => location.pathname + (window.__same ? '' : ' reloaded'));
     res.text = await page.frames().find((x) => x.parentFrame())?.evaluate(() => document.querySelector('[data-testid="twitterArticleRichTextView"]')?.offsetWidth);
+    // The next post: same frame, moved by X's own router, no new page load.
+    await page.frames().find((x) => x.parentFrame()).evaluate(() => { window.__kept = 1; });
+    await page.click('#fc-dialog-close'); await page.waitForTimeout(200);
+    const p = await page.evaluate(() => { const c = [...document.querySelectorAll('[data-testid="cellInnerDiv"]')].find((x) => x.__it.id === '1002'), r = c.querySelector('[data-testid="tweetText"]').getBoundingClientRect(); return [r.left + 5, r.top + 5]; });
+    await page.mouse.click(...p); await page.waitForTimeout(500);
+    res.next = await page.evaluate(() => { const f = document.getElementById('fc-dialog-frame'), w = f.contentWindow; return [w.location.pathname, w.document.getElementById('thread')?.dataset.path, w.__kept === 1, getComputedStyle(f).opacity === '1', !document.getElementById('fc-pv')].join(' '); });
     if (name === 'pass') await page.screenshot({ path: path.join(root, 'artifacts/frame-extension.png') });
     await page.goto('https://other.test/'); await page.waitForTimeout(1000);
     res.otherSite = page.frames().filter((x) => x.parentFrame()).map((x) => x.url());
   } catch (e) { res.error = e.message.split('\n')[0]; }
   const v = page.video(); await ctx.close(); server.close(); res.video = await v.path();
-  res.pass = !res.error && res.worker === !!worker && res.dialog === 900 && res.shown && res.page === '/home' && res.text > 850 && !res.otherSite.some((u) => /x\.com/.test(u));
+  res.pass = !res.error && res.worker === !!worker && res.dialog === 900 && res.shown && res.page === '/home' && res.text > 850 && res.next === '/u/status/1002 /u/status/1002 true true true' && !res.otherSite.some((u) => /x\.com/.test(u));
   return res;
 }
 

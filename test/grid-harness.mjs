@@ -28,7 +28,7 @@ export function chromePath() {
 }
 export const launch = () => chromium.launch({ headless: true, executablePath: chromePath() });
 
-export async function open(browser, out, device, extraInit) {
+export async function open(browser, out, device, extraInit, onRoute = (r, answer) => answer()) {
   fs.mkdirSync(out, { recursive: true });
   const ctx = await browser.newContext({ ...device, recordVideo: { dir: out, size: device.viewport } });
   await ctx.exposeBinding('__gmFetch', async (_s, url, type) => {
@@ -48,7 +48,7 @@ export async function open(browser, out, device, extraInit) {
   });
   if (extraInit) await ctx.addInitScript(extraInit);
   await ctx.addInitScript(script);
-  await ctx.route('https://x.com/**', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': CSP }, body: html }));
+  await ctx.route('https://x.com/**', (r) => onRoute(r, () => r.fulfill({ contentType: 'text/html; charset=utf-8', headers: { 'content-security-policy': CSP }, body: html }).catch(() => {})));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1225.2101
+// @version      2026.1226.2237
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -351,7 +351,7 @@ const chrome = (() => {
   return api;
 })();
 
-  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-fc-composer] {\n  display: none !important;\n}\nhtml.fc-nav-off header[role=\"banner\"] {\n  display: none !important;\n}\n/* Post or article page: no side bars, X's own column in the middle. */\n@media (min-width: 600px) {\n  html.fc-read header[role=\"banner\"],\n  html.fc-read [data-testid=\"sidebarColumn\"] {\n    display: none !important;\n  }\n  html.fc-read main[role=\"main\"] {\n    align-items: stretch !important;\n  }\n  /* The wrappers around the column, never anything inside it. */\n  html.fc-read main[role=\"main\"] div:not([data-testid=\"primaryColumn\"], [data-testid=\"primaryColumn\"] *) {\n    width: 100% !important;\n    max-width: none !important;\n  }\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    margin: 0 auto !important;\n  }\n  /* A reading column of 750px on a big screen. In the dialog it fills the dialog,\n     which has its own width. */\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    width: 100% !important;\n    max-width: 750px !important; /* not width: X's column grows (flex) past any width */\n  }\n  html.fc-read.fc-framed [data-testid=\"primaryColumn\"] {\n    max-width: none !important;\n  }\n  html.fc-read [data-fc-read] {\n    box-sizing: border-box !important;\n    width: 100% !important;\n    max-width: none !important;\n  }\n}\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n  pointer-events: none; /* the wrapper may reach over another card: only its content takes clicks */\n}\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] > * {\n  pointer-events: auto;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\n/* Posts X joins with a line: one card, one under the other. */\nhtml.fc-multi [data-fc-joined] > div {\n  border-top: 0 !important;\n  border-top-left-radius: 0;\n  border-top-right-radius: 0;\n}\nhtml.fc-multi [data-fc-joined-next] > div {\n  border-bottom: 0 !important;\n  border-bottom-left-radius: 0;\n  border-bottom-right-radius: 0;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#fc-navtoggle { order: 3; }\n#xab-fab { order: 4; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#fc-navtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#fc-navtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone columns: cards touch, one divider per post, tighter padding. */\n@media (max-width: 599px) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n\n/* A post opened over the page (public/x-dialog.js): X's own post page in a frame. */\n#fc-dialog {\n  box-sizing: border-box;\n  width: max(min(600px, 94vw), min(var(--fc-dialog-w, 900px), calc(100vw - 200px)));\n  height: 94vh;\n  max-width: none;\n  max-height: none;\n  margin: auto;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid rgba(128, 128, 128, 0.35);\n  border-radius: 16px;\n}\n#fc-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }\n#fc-dialog-frame { display: block; width: 100%; height: 100%; border: 0; opacity: 0; }\n#fc-dialog-close {\n  position: absolute;\n  top: 8px;\n  right: 12px;\n  width: 36px;\n  height: 36px;\n  border: 0;\n  border-radius: 50%;\n  background: rgba(15, 20, 25, 0.75);\n  color: #fff;\n  font-size: 16px;\n  cursor: pointer;\n}\n";
+  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-fc-composer] {\n  display: none !important;\n}\nhtml.fc-nav-off header[role=\"banner\"] {\n  display: none !important;\n}\n/* Post or article page: no side bars, X's own column in the middle. */\n@media (min-width: 600px) {\n  html.fc-read header[role=\"banner\"],\n  html.fc-read [data-testid=\"sidebarColumn\"] {\n    display: none !important;\n  }\n  html.fc-read main[role=\"main\"] {\n    align-items: stretch !important;\n  }\n  /* The wrappers around the column, never anything inside it. */\n  html.fc-read main[role=\"main\"] div:not([data-testid=\"primaryColumn\"], [data-testid=\"primaryColumn\"] *) {\n    width: 100% !important;\n    max-width: none !important;\n  }\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    margin: 0 auto !important;\n  }\n  /* A reading column of 750px on a big screen. In the dialog it fills the dialog,\n     which has its own width. */\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    width: 100% !important;\n    max-width: 750px !important; /* not width: X's column grows (flex) past any width */\n  }\n  html.fc-read.fc-framed [data-testid=\"primaryColumn\"] {\n    max-width: none !important;\n  }\n  html.fc-read [data-fc-read] {\n    box-sizing: border-box !important;\n    width: 100% !important;\n    max-width: none !important;\n  }\n}\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n  pointer-events: none; /* the wrapper may reach over another card: only its content takes clicks */\n}\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] > * {\n  pointer-events: auto;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\n/* Posts X joins with a line: one card, one under the other. */\nhtml.fc-multi [data-fc-joined] > div {\n  border-top: 0 !important;\n  border-top-left-radius: 0;\n  border-top-right-radius: 0;\n}\nhtml.fc-multi [data-fc-joined-next] > div {\n  border-bottom: 0 !important;\n  border-bottom-left-radius: 0;\n  border-bottom-right-radius: 0;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one style,\n   in one flex bar at the bottom right, above X's mobile bottom nav, so none\n   covers a card's time / \"...\" menu. Not gated by html.fc-home: #xab-fab shows\n   on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 12px;\n  bottom: 62px;\n  z-index: 2147483000;\n  display: flex;\n  gap: 8px;\n  align-items: center;\n}\n#fc-fabbar:empty { display: none; }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#fc-navtoggle { order: 3; }\n#xab-fab { order: 4; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#fc-navtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#fc-navtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone columns: cards touch, one divider per post, tighter padding. */\n@media (max-width: 599px) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts\n   it while X's BottomBar is on screen). */\n@media (max-width: 599px) {\n  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n\n/* A post opened over the page (public/x-dialog.js): X's own post page in a frame. */\n#fc-dialog {\n  box-sizing: border-box;\n  width: max(min(600px, 94vw), min(var(--fc-dialog-w, 900px), calc(100vw - 200px)));\n  height: 94vh;\n  max-width: none;\n  max-height: none;\n  margin: auto;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid rgba(128, 128, 128, 0.35);\n  border-radius: 16px;\n}\n/* Closed, it keeps its frame at full size out of the window: X's page stays ready in it,\n   and what X does only on screen (video) stops. */\n#fc-dialog:not([open]) {\n  display: block;\n  position: fixed;\n  inset: 0;\n  visibility: hidden;\n  pointer-events: none;\n  transform: translateX(-200vw);\n}\n#fc-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }\n#fc-dialog-frame { display: block; width: 100%; height: 100%; border: 0; opacity: 0; }\n#fc-dialog-close {\n  position: absolute;\n  top: 8px;\n  right: 12px;\n  width: 36px;\n  height: 36px;\n  border: 0;\n  border-radius: 50%;\n  background: rgba(15, 20, 25, 0.75);\n  color: #fff;\n  font-size: 16px;\n  cursor: pointer;\n}\n/* The post as the feed has it, until X's page is drawn below it. */\n#fc-pv {\n  position: absolute;\n  inset: 0;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.fc-pv-in {\n  box-sizing: border-box;\n  padding: var(--fc-pv-top) 16px 24px var(--fc-pv-left);\n}\n.fc-pv-who { display: flex; gap: 8px; align-items: center; }\n.fc-pv-face { flex: none; width: 40px; height: 40px; border-radius: 50%; background: rgba(128, 128, 128, 0.25); }\n.fc-pv-id { min-width: 0; font-size: 15px; line-height: 20px; }\n.fc-pv-name { font-weight: 700; }\n.fc-pv-at { opacity: 0.6; }\n.fc-pv-text { margin-top: var(--fc-pv-gap); overflow-wrap: anywhere; }\n.fc-pv-a { color: #1d9bf0; }\n.fc-pv-pics { display: grid; gap: 2px; margin-top: 12px; border-radius: 16px; overflow: hidden; }\n.fc-pv-pics:not([data-n=\"1\"]) { grid-template-columns: 1fr 1fr; }\n.fc-pv-pic { display: block; width: 100%; max-height: 510px; object-fit: cover; }\n.fc-pv-cover { display: block; width: 100%; object-fit: cover; }\n.fc-pv-title { margin: 16px 0; font-size: 32px; line-height: 1.2; font-weight: 700; }\n.fc-pv-quote { margin-top: 12px; padding: 12px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 16px; }\n.fc-pv-quote .fc-pv-text { margin-top: 4px; }\n.fc-pv-wait {\n  width: 24px;\n  height: 24px;\n  margin: 32px auto;\n  border: 3px solid rgba(29, 155, 240, 0.25);\n  border-top-color: #1d9bf0;\n  border-radius: 50%;\n  opacity: 0;\n  animation: fc-pv-spin 0.8s linear infinite, fc-pv-show 0s 0.6s forwards;\n}\n@keyframes fc-pv-spin { to { transform: rotate(360deg); } }\n@keyframes fc-pv-show { to { opacity: 1; } }\n";
   function startMasonry() {
     const st = document.createElement('style'); st.id = 'xab-fc-css'; st.textContent = XCSS;
     (document.head || document.documentElement).appendChild(st);
@@ -1302,6 +1302,9 @@ const chrome = (() => {
 // is X's. Logged in, X answers a frame with X-Frame-Options: deny; the extension sets
 // it to SAMEORIGIN (x-frame-rules.json). A userscript cannot: there the post opens in
 // the page itself, without a reload.
+// Speed: a click shows the post at once, drawn from what the feed already has (preview),
+// until X's page is ready in the frame. The frame is started while the reader is idle, kept
+// (hidden, silent) when the dialog closes, and moved to the next post by X's own router.
 // Inside the frame x-masonry.js sets html.fc-read, which hides both side bars.
 (function () {
   'use strict';
@@ -1319,22 +1322,49 @@ const chrome = (() => {
     }, true);
   }
   if (window.top !== window) { // keys in the frame do not reach the dialog
-    onEsc(function () { try { return window.frameElement.id === 'fc-dialog-frame' && window.frameElement.closest('dialog'); } catch (e) { return null; } });
+    onEsc(function () { try { return window.frameElement.id === 'fc-dialog-frame' && window.frameElement.closest('dialog[open]'); } catch (e) { return null; } });
+    // The kept frame is silent while the dialog is closed.
+    document.addEventListener('play', function (e) {
+      try { if (window.frameElement.id === 'fc-dialog-frame' && !window.frameElement.closest('dialog[open]')) e.target.pause(); } catch (x) { /* not our frame */ }
+    }, true);
     return;
   }
   var MIN_WIDTH = 700; // below this X's own full page is already the best view
   var POST = /^\/\w+\/(status|article)\/\d+\/?$/;
-  var dlg = null, backKey = null;
-  var refused = false; // X refused the frame: leave the next clicks to X
+  var COLUMN = '[data-testid="primaryColumn"]', READ = '[data-testid="twitterArticleReadView"]';
+  var dlg = null, frame = null;     // kept while closed
+  var want = '';                    // the post the frame shows or is on its way to
+  var fresh = false;                // the frame loaded `want` as a page, not by X's router
+  var old = new WeakSet();          // posts already drawn when `want` was asked for
+  var done = false;                 // `want` has been drawn
+  var retried = false;              // stored "deny" pages were already rewritten for this frame
+  var routes = true;                // X's router follows us; once it did not: load every post
+  var turn = 0;                     // counts openings, so an earlier one stops waiting
+  var backKey = null, backLen = 0;
+
+  // X refused the frame: leave the clicks to X. A userscript can never change that; for the
+  // extension it can have been the network, so it tries again after a minute.
+  var USERSCRIPT = false, refusedUntil = 0, REFUSED = 'tucm-frame-refused';
+  try { USERSCRIPT = chrome.runtime.getManifest().version === 'userscript'; } catch (e) { /* extension was reloaded */ }
+  try { if (USERSCRIPT && sessionStorage.getItem(REFUSED)) refusedUntil = Infinity; } catch (e) { /* no storage */ }
+  function refuse() {
+    if (!navigator.onLine) return;
+    refusedUntil = USERSCRIPT ? Infinity : Date.now() + 60000;
+    try { if (USERSCRIPT) sessionStorage.setItem(REFUSED, '1'); } catch (e) { /* no storage */ }
+  }
 
   // Width of the dialog, from the Aa panel.
   var width = 900;
   chrome.storage.local.get({ xDialogWidth: width }, function (v) { width = v.xDialogWidth; });
   chrome.storage.onChanged.addListener(function (c, area) { if (area === 'local' && c.xDialogWidth) width = c.xDialogWidth.newValue || 900; });
 
+  // Any status/article link inside the post (time, text wrapper, hidden anchor).
+  function linkOf(post) {
+    return [].find.call(post.querySelectorAll('a[href*="/status/"], a[href*="/article/"]'), function (l) { return POST.test(l.pathname); });
+  }
   // The post's address when this click means "open the post", else ''.
   function postUrl(e) {
-    if (refused || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return '';
+    if (Date.now() < refusedUntil || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return '';
     if (document.documentElement.clientWidth < MIN_WIDTH || document.documentElement.classList.contains('fc-read')) return '';
     var t = e.target.closest ? e.target : e.target.parentElement;
     var post = t && t.closest('[data-testid="cellInnerDiv"] article');
@@ -1346,8 +1376,7 @@ const chrome = (() => {
       // Buttons, media and quoted posts keep X's own click.
       var own = t.closest('button, [role="button"], [role="group"], [role="link"], [role="menuitem"], input, video, [data-testid="tweetPhoto"], [data-testid="videoPlayer"]');
       if (own && post.contains(own) && !inArticleCard(post, t)) return '';
-      // Any status/article link inside the post (time, text wrapper, hidden anchor).
-      a = [].find.call(post.querySelectorAll('a[href*="/status/"], a[href*="/article/"]'), function (l) { return POST.test(l.pathname); });
+      a = linkOf(post);
     }
     return a && a.origin === location.origin && POST.test(a.pathname) ? a.href : '';
   }
@@ -1380,60 +1409,226 @@ const chrome = (() => {
 
   // No dialog: let X's router show the post in this page (no reload). The dialog's own
   // history entry becomes the post, so Back returns to the feed.
-  function openInPage(d, url) {
+  function openInPage(url) {
     var cell = document.querySelector('[data-testid="cellInnerDiv"]');
-    dlg = null; backKey = null; // before popstate, which our own listener would swallow
-    d.close();
+    drop(); // before popstate, which our own listener would swallow
     history.replaceState({}, '', url);
-    window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    pop(window);
     setTimeout(function () { // the router did nothing: the feed is still on screen
       if (location.href === url && cell && cell.isConnected && cell.getClientRects().length) location.reload();
     }, 3000);
   }
 
-  function close() { if (dlg) dlg.close(); }
-
-  function open(url) {
+  // ---- The frame ------------------------------------------------------------
+  function pop(w) { w.dispatchEvent(new w.PopStateEvent('popstate', { state: {} })); }
+  function frameDoc() { try { return frame.contentDocument; } catch (e) { return null; } } // null: refused
+  function aim(url, asPage) {
+    var doc = frameDoc();
+    want = url; fresh = asPage; done = false;
+    old = new WeakSet(doc ? doc.querySelectorAll(COLUMN + ' article, ' + COLUMN + ' ' + READ) : []);
+  }
+  function load(url) { aim(url, true); frame.contentWindow.location.replace(url); }
+  // Replace, never push: the frame's history entries would get in the way of Back.
+  function route(url) {
+    var doc = frameDoc();
+    if (!doc || doc.URL === 'about:blank') { load(url); return; }
+    aim(url, false);
+    frame.contentWindow.history.replaceState({}, '', url);
+    pop(frame.contentWindow);
+  }
+  // The post `want` in the frame, once X has drawn it. A post of the page before, or a reply
+  // that is the same post, does not count.
+  function drawn() {
+    var doc = frameDoc();
+    if (!doc || !doc.querySelector('html.fc-read')) return null;
+    var id = '/' + /(\d+)\/?$/.exec(want)[1], article = want.indexOf('/article/') > 0;
+    return [].find.call(doc.querySelectorAll(COLUMN + ' article, ' + COLUMN + ' ' + READ), function (e) {
+      if (old.has(e)) return false;
+      return fresh || (article && e.matches(READ)) || [].some.call(e.querySelectorAll('a[href*="' + id + '"]'), function (l) { return POST.test(l.pathname) && l.pathname.indexOf(id) > 0; });
+    }) || null;
+  }
+  function blocked(d) {
+    if (dlg !== d) return;
+    if (!retried) {
+      retried = true;
+      allowCachedPages().catch(function () { return 0; }).then(function (n) {
+        if (n && dlg === d) load(want); else blocked(d);
+      });
+      return;
+    }
+    refuse();
+    if (d.open) openInPage(want); else drop();
+  }
+  function build(url) {
     var d = dlg = document.createElement('dialog');
     d.id = 'fc-dialog';
-    d.style.setProperty('--fc-dialog-w', width + 'px');
-    d.style.background = getComputedStyle(document.body).backgroundColor;
+    d.inert = true; // closed: nothing in it takes the focus
     var x = document.createElement('button');
     x.type = 'button'; x.id = 'fc-dialog-close'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Close');
     x.addEventListener('click', close);
-    var f = document.createElement('iframe');
+    var f = frame = document.createElement('iframe');
     f.id = 'fc-dialog-frame';
     // A refused frame has no document we can read.
-    var retried = false;
-    var blocked = function () {
-      if (dlg !== d) return;
-      if (retried) { refused = true; openInPage(d, url); return; }
-      retried = true;
-      allowCachedPages().catch(function () { return 0; }).then(function (n) {
-        if (n && dlg === d) f.src = url; else blocked();
-      });
-    };
-    f.addEventListener('error', blocked);
-    f.addEventListener('load', function () {
-      var doc = null; try { doc = f.contentDocument; } catch (e) { /* cross-origin */ }
-      if (!doc) blocked();
-    });
+    f.addEventListener('error', function () { blocked(d); });
+    f.addEventListener('load', function () { if (frame === f && !frameDoc()) blocked(d); });
     f.src = url;
     d.append(f, x);
-    d.addEventListener('close', function () { d.remove(); if (dlg === d) dlg = null; });
+    d.addEventListener('close', function () { if (dlg === d && !d.open) closed(); });
+    dress();
+    aim(url, true); retried = false;
     document.body.append(d);
-    d.showModal();
-    // Show once the post is drawn; if X draws in the frame but slowly, show the
-    // frame anyway after 4 s. Nothing after 12 s: open the post in the page.
-    var until = Date.now() + 12000, showAt = Date.now() + 4000;
-    var timer = setInterval(function () {
-      var doc = null;
-      try { doc = f.contentDocument; } catch (e) { /* not X's page */ }
-      var ready = doc && doc.querySelector('html.fc-read [data-testid="primaryColumn"] article');
-      if (ready || (doc && Date.now() > showAt)) f.style.opacity = 1;
-      if (ready || dlg !== d) clearInterval(timer);
-      else if (Date.now() > until) { clearInterval(timer); openInPage(d, url); }
-    }, 100);
+  }
+  function dress() {
+    dlg.style.setProperty('--fc-dialog-w', width + 'px');
+    dlg.style.background = getComputedStyle(document.body).backgroundColor;
+  }
+  function drop() { var d = dlg; dlg = frame = null; turn++; if (d) d.remove(); }
+
+  // A second X page costs memory: not on a weak device, on saved data, or in a small window.
+  function mayKeep() {
+    var c = navigator.connection;
+    return !(navigator.deviceMemory < 4) && !(c && c.saveData) && document.documentElement.clientWidth >= MIN_WIDTH;
+  }
+  function closed() {
+    turn++;
+    dlg.inert = true;
+    clearPreview();
+    frame.style.opacity = '';
+    var doc = frameDoc(), moved = history.length !== backLen || !doc || doc.location.pathname !== new URL(want).pathname;
+    if (doc) doc.querySelectorAll('video, audio').forEach(function (v) { v.pause(); });
+    if (moved) backKey = null; // links were followed in the frame: their entries lie above ours
+    if (moved || !mayKeep()) drop();
+  }
+  // Start the frame with a post of the feed (X then has the code for post pages too) while
+  // the reader rests: X's start keeps this page's thread busy.
+  var used = 0, hiddenAt = 0;
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(function (t) {
+    window.addEventListener(t, function () { used = Date.now(); }, { capture: true, passive: true });
+  });
+  // X's page may take the focus while it starts: give it back, keys belong to the feed.
+  var left = null, leftAt = 0;
+  window.addEventListener('focusout', function (e) { left = e.target; leftAt = Date.now(); }, true);
+  window.addEventListener('blur', function () {
+    setTimeout(function () {
+      if (!frame || isOpen() || document.activeElement !== frame) return;
+      frame.blur(); window.focus();
+      if (left && left !== frame && left.isConnected && Date.now() - leftAt < 100) left.focus({ preventScroll: true });
+    }, 0);
+  });
+  function warm() {
+    if (dlg || document.hidden || Date.now() < refusedUntil || !mayKeep() || document.documentElement.classList.contains('fc-read')) return;
+    var post = [].find.call(document.querySelectorAll('[data-testid="cellInnerDiv"]:not([data-xab-hidden]) article'), function (p) { return linkOf(p) && !p.querySelector('video, [data-testid="videoPlayer"]'); });
+    if (post) build(linkOf(post).href);
+  }
+  setInterval(function () {
+    if (isOpen()) return;
+    hiddenAt = document.hidden ? hiddenAt || Date.now() : 0;
+    if (dlg) { if (!mayKeep() || (hiddenAt && Date.now() - hiddenAt > 300000)) drop(); return; }
+    if (document.readyState !== 'complete' || Date.now() - used < 700) return;
+    if (window.requestIdleCallback) requestIdleCallback(warm); else warm();
+  }, 1000);
+
+  // ---- The preview: our own elements, filled from the post in the feed --------
+  var place = { top: 65, left: 16, gap: 12 }; // of the avatar and the text on X's page; measured there later
+  function el(cls, text) { var e = document.createElement('div'); e.className = cls; if (text) e.textContent = text; return e; }
+  function pic(cls, src, ratio) {
+    var i = document.createElement('img');
+    i.className = cls; i.alt = ''; i.decoding = 'sync'; i.src = src;
+    if (ratio) i.style.aspectRatio = String(ratio);
+    return i;
+  }
+  // The text of a node: emoji are images, links are coloured.
+  function say(to, node) {
+    node.childNodes.forEach(function (n) {
+      if (n.nodeType === 3) to.append(n.nodeValue);
+      else if (n.nodeName === 'IMG') to.append(n.alt);
+      else if (n.nodeType === 1 && !/^https?:\/\/$/.test(n.textContent)) { // X hides that part of a link
+        var s = to;
+        if (n.nodeName === 'A') { s = document.createElement('span'); s.className = 'fc-pv-a'; to.append(s); }
+        say(s, n);
+      }
+    });
+    return to;
+  }
+  function photos(root, skip) {
+    var out = [];
+    root.querySelectorAll('[data-testid="tweetPhoto"] img, [data-testid="card.wrapper"] img, video[poster]').forEach(function (m) {
+      var src = m.poster || m.currentSrc || m.src;
+      if (src && !(skip && skip.contains(m)) && out.length < 4) out.push(pic('fc-pv-pic', src, m.naturalHeight ? m.naturalWidth / m.naturalHeight : 16 / 9));
+    });
+    if (!out.length) return '';
+    var box = el('fc-pv-pics'); box.dataset.n = out.length; box.append.apply(box, out);
+    return box;
+  }
+  function text(root, skip) {
+    var t = [].find.call(root.querySelectorAll('[data-testid="tweetText"]'), function (n) { return !(skip && skip.contains(n)); });
+    if (!t) return '';
+    var c = getComputedStyle(t), e = say(el('fc-pv-text'), t);
+    e.dir = 'auto';
+    ['fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'whiteSpace'].forEach(function (k) { e.style[k] = c[k]; });
+    return e;
+  }
+  function nameOf(box) { var a = box && (box.querySelector('a') || box.querySelector('span')); return a ? say(el('fc-pv-name'), a) : ''; }
+  function preview(post, url) {
+    var box = el('fc-pv-in'), names = post.querySelectorAll('[data-testid="User-Name"]');
+    var quote = names[1] && names[1].closest('[role="link"]');
+    var face = post.querySelector('[data-testid="Tweet-User-Avatar"] img');
+    var who = el('fc-pv-who'), id = el('fc-pv-id');
+    id.append(nameOf(names[0]), el('fc-pv-at', '@' + new URL(url).pathname.split('/')[1]));
+    who.append(face ? pic('fc-pv-face', face.currentSrc || face.src) : el('fc-pv-face'), id);
+    var cover = post.querySelector('[data-testid="article-cover-image"]');
+    if (cover && !(quote && quote.contains(cover))) { // an X Article: cover, title, author
+      var card = cover.closest('[role="link"]') || cover.parentElement, img = cover.querySelector('img') || (cover.nodeName === 'IMG' ? cover : null);
+      var title = [].find.call(card.querySelectorAll('*'), function (n) { return !cover.contains(n) && !n.contains(cover) && !n.firstElementChild && n.textContent.trim(); });
+      if (img) box.append(pic('fc-pv-cover', img.currentSrc || img.src, img.naturalHeight ? img.naturalWidth / img.naturalHeight : 2.5));
+      if (title) box.append(el('fc-pv-title', title.textContent));
+      box.append(who);
+    } else {
+      box.append(who, text(post, quote), photos(post, quote));
+      if (quote) { var q = el('fc-pv-quote'); q.append(nameOf(names[1]), text(quote), photos(quote)); box.append(q); }
+    }
+    box.append(el('fc-pv-wait'));
+    var pv = el(''); pv.id = 'fc-pv';
+    pv.style.color = getComputedStyle(names[0] || post).color;
+    pv.style.background = dlg.style.background;
+    pv.style.setProperty('--fc-pv-top', place.top + 'px');
+    pv.style.setProperty('--fc-pv-left', place.left + 'px');
+    pv.style.setProperty('--fc-pv-gap', place.gap + 'px');
+    pv.append(box);
+    return pv;
+  }
+  function clearPreview() { var pv = document.getElementById('fc-pv'); if (pv) pv.remove(); }
+  // Where X really puts the avatar and the text, so that the next preview sits exactly there.
+  function learn(post) {
+    var av = post.querySelector('[data-testid="Tweet-User-Avatar"]'), tx = post.querySelector('[data-testid="tweetText"]');
+    if (!av || !tx || frame.contentWindow.scrollY) return;
+    var a = av.getBoundingClientRect(), t = tx.getBoundingClientRect(), gap = t.top - a.bottom;
+    if (a.top >= 0 && a.top < 150 && a.left >= 0 && a.left < 100 && gap >= 0 && gap < 60) place = { top: a.top, left: a.left, gap: gap };
+  }
+
+  // ---- Open and close ---------------------------------------------------------
+  function isOpen() { return !!dlg && dlg.open; }
+  function close() { if (dlg) dlg.close(); }
+  function reveal(post) {
+    if (post) { done = true; learn(post); }
+    var pv = document.getElementById('fc-pv');
+    if (pv && pv.scrollTop) frame.contentWindow.scrollTo(0, pv.scrollTop);
+    frame.style.opacity = 1;
+    clearPreview();
+  }
+  // X fades its photos in: when the feed's post has some, wait a moment for them.
+  function hasPhotos(post) {
+    if (!document.querySelector('#fc-pv .fc-pv-pic, #fc-pv .fc-pv-cover')) return true;
+    var all = [].slice.call(post.querySelectorAll('[data-testid="tweetPhoto"] img, [data-testid="card.wrapper"] img, [data-testid="article-cover-image"] img, video'));
+    return all.length > 0 && all.every(function (m) { return m.nodeName === 'VIDEO' || m.complete; });
+  }
+  function open(url, post) {
+    if (!dlg) build(url); else if (want !== url) (routes ? route : load)(url);
+    dress();
+    dlg.inert = false;
+    if (done) reveal(); else frame.after(preview(post, url));
+    dlg.showModal();
+    if (!done) wait();
     // Browser Back closes the dialog instead of leaving the feed. One entry is
     // enough: it is used again while it is still the current one.
     var nav = window.navigation, key = nav && nav.currentEntry && nav.currentEntry.key;
@@ -1441,11 +1636,35 @@ const chrome = (() => {
       history.pushState(history.state, '', location.href);
       backKey = nav && nav.currentEntry ? nav.currentEntry.key : null;
     }
+    backLen = history.length;
+  }
+  // Look at the frame before every paint until the post is there.
+  function wait() {
+    var my = ++turn, since = Date.now(), found = 0, starting = !frameDoc() || !frameDoc().querySelector(COLUMN);
+    requestAnimationFrame(function step() {
+      if (my !== turn || !isOpen()) return;
+      var post = drawn(), now = Date.now();
+      if (post) {
+        found = found || now;
+        if (hasPhotos(post) || now - found > 600) { reveal(post); return; }
+      } else {
+        var doc = frameDoc(), col = doc && doc.querySelector(COLUMN);
+        if (col && starting) { // X just started: it may have read the address before we changed it
+          starting = false; since = now;
+          if (!fresh) pop(frame.contentWindow);
+        }
+        var still = col && !col.querySelector('[role="progressbar"]') && col.textContent.trim();
+        if (still && !fresh && now - since > 1500) { routes = false; load(want); since = now; starting = true; } // the router did nothing
+        else if (still && fresh && now - since > 4000) { reveal(); return; } // X says something else: post deleted, limit reached
+        else if (!col && now - since > 12000) { openInPage(want); return; } // X does not start in the frame
+      }
+      requestAnimationFrame(step);
+    });
   }
 
-  onEsc(function () { return dlg; });
+  onEsc(function () { return isOpen() && dlg; });
   window.addEventListener('click', function (e) {
-    if (dlg) { // a click outside closes it, and does nothing else
+    if (isOpen()) { // a click outside closes it, and does nothing else
       var r = dlg.getBoundingClientRect();
       if (e.isTrusted && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) {
         e.preventDefault(); e.stopImmediatePropagation();
@@ -1456,10 +1675,10 @@ const chrome = (() => {
     var url = e.isTrusted && postUrl(e);
     if (!url) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    open(url);
+    open(url, e.target.closest ? e.target.closest('article') : e.target.parentElement.closest('article'));
   }, true);
   window.addEventListener('popstate', function (e) {
-    if (!dlg) return;
+    if (!isOpen()) return;
     e.stopImmediatePropagation(); // same page for X: nothing to route
     close();
   }, true);

@@ -244,7 +244,7 @@ await run('dialog', desktop, async (page) => {
   r.same = before === await pos();
   await page.evaluate(() => { window.__hits.length = 0; });
   await page.mouse.click(...await spot('[data-testid="like"]')); await page.waitForTimeout(200);
-  r.like = await page.evaluate(() => window.__hits.length === 1 && window.__hits[0].trusted && !document.getElementById('fc-dialog'));
+  r.like = await page.evaluate(() => window.__hits.length === 1 && window.__hits[0].trusted && !document.querySelector('#fc-dialog[open]'));
   const n = r.inside;
   return { ...r, pass: n.post && !n.nav && !n.side && n.w === 898 && n.shown && !n.over && !n.buttons && n.font && r.x && r.back && r.backdrop && r.esc && r.esc2 && r.same && r.like };
 });
@@ -282,9 +282,10 @@ await run('joinedPosts', { viewport: { width: 1900, height: 1000 } }, async (pag
 await run('frameDenied', desktop, async (page) => {
   await page.context().route('https://x.com/u/status/**', (r) => (r.request().frame().parentFrame() ? r.fulfill({ contentType: 'text/html', headers: { 'x-frame-options': 'DENY' }, body: '<html><body>no</body></html>' }) : r.fallback()));
   page.removeAllListeners('console'); // Chrome reports the refusal
+  await page.reload(); await page.waitForSelector('[data-fc-host] article'); await page.waitForTimeout(500); // the frame kept ready is refused too
   await page.evaluate(() => { window.__same = 1; });
   const click = async () => { const p = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-fc-host] article time')].find((x) => x.getBoundingClientRect().top > 100).getBoundingClientRect(); return [r.left + 4, r.top + 4]; }); await page.mouse.click(...p); };
-  const st = () => page.evaluate(() => ({ path: location.pathname, post: !!document.getElementById('thread'), dialog: !!document.getElementById('fc-dialog'), same: window.__same === 1 }));
+  const st = () => page.evaluate(() => ({ path: location.pathname, post: !!document.getElementById('thread'), dialog: !!document.querySelector('#fc-dialog[open]'), same: window.__same === 1 }));
   const r = {}, inPage = (s) => /^\/u\/status\/\d+$/.test(s.path) && s.post && !s.dialog && s.same;
   await click(); await page.waitForTimeout(4500); r.first = await st();
   await page.goBack(); await page.waitForTimeout(1200); r.back = await st();
@@ -295,9 +296,10 @@ await run('frameDenied', desktop, async (page) => {
 // X draws nothing in the frame: the full post page opens instead of an empty dialog.
 await run('dialogFallback', desktop, async (page) => {
   await page.context().route('https://x.com/u/status/**', (r) => (r.request().frame().parentFrame() ? r.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }) : r.fallback()));
+  await page.reload(); await page.waitForSelector('[data-fc-host] article'); await page.waitForTimeout(500);
   const p = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-fc-host] article time')].find((x) => x.getBoundingClientRect().top > 100).getBoundingClientRect(); return [r.left + 4, r.top + 4]; });
   await page.mouse.click(...p); await page.waitForTimeout(14500);
-  const s = await page.evaluate(() => ({ path: location.pathname, post: !!document.getElementById('thread'), dialog: !!document.getElementById('fc-dialog') }));
+  const s = await page.evaluate(() => ({ path: location.pathname, post: !!document.getElementById('thread'), dialog: !!document.querySelector('#fc-dialog[open]') }));
   return { ...s, pass: /^\/u\/status\/\d+$/.test(s.path) && s.post && !s.dialog };
 });
 

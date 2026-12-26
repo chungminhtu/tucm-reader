@@ -41,6 +41,7 @@
 (function () {
   var OVER = 2500, items = [], heights = {}, cells = new Map(), list = null, saved = 0;
   window.__hits = [];
+  var lag = window.top !== window && window.__lag || {}; // simulated X in a frame: boot = ms its scripts take, api = ms its server takes
   window.__state = { liked: {}, gone: {} };
   function add(n) { for (var k = 0; k < n; k++) { var i = items.length; items.push({ id: String(1000 + i), sep: i % 11 === 5, ad: i % 13 === 7, len: i % 7 === 3 ? 90 : 4 + (i * 7) % 30, img: i % 3 === 0 ? 120 + (i * 37) % 200 : 0 }); } }
   add(40);
@@ -58,7 +59,26 @@
       '<div data-testid="tweetText">' + t.join(' ') + '</div>' + (it.ad ? '<div><span>Được quảng bá</span></div>' : '') + (it.id === '1003' ? '<div role="link" id="card"><div data-testid="article-cover-image" style="height:80px;background:#cfd9de"></div><div>Article title</div></div>' : '') + '<div class="media"></div>' +
       '<div class="bar" role="group"><button data-testid="reply" data-act="reply">R</button><button data-testid="retweet" data-act="retweet">T</button><button data-testid="like" data-act="like">' + (window.__state.liked[it.id] ? 'liked' : 'L') + '</button><button data-act="grok">G</button><button data-testid="bookmark" data-act="bookmark">B</button><button data-act="share">S</button></div>' +
       '</div></div></article></div>';
-    if (it.img) setTimeout(function () { var m = cell.querySelector('.media'); if (m) m.style.cssText = 'height:' + it.img + 'px;background:#cfd9de'; }, 150); // late media
+    if (it.img) setTimeout(function () { var m = cell.querySelector('.media'); if (m) { m.style.cssText = 'height:' + it.img + 'px;background:#cfd9de'; if (it.id === '1006') m.innerHTML = PHOTO; } }, 150); // late media
+  }
+  var PHOTO = '<div data-testid="tweetPhoto" style="height:100%"><img style="display:block;width:100%;height:100%;object-fit:cover" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27600%27 height=%27300%27%3E%3Crect width=%27600%27 height=%27300%27 fill=%27%2317bf63%27/%3E%3C/svg%3E"></div>';
+  // A post page. X draws a spinner, asks its server (window.__lag.api ms), then draws the post.
+  var routes = 0;
+  function postPage(page) {
+    var my = ++routes, api = lag.api || 0, path = location.pathname, id = path.split('/')[3], words = 'Tiếng Việt ẩn quảng cáo ở Hà Nội ơ ư ế ộ ữ '.split(' '), t = [];
+    if (/\/(status|article)\//.test(path) && api) { page.innerHTML = '<div style="height:53px">Post</div><div role="progressbar" style="height:40px"></div>'; setTimeout(function () { if (my === routes) draw(); }, api); } else draw();
+    function draw() {
+      var i = +id - 1000, len = i % 7 === 3 ? 90 : 4 + (i * 7) % 30; for (var k = 0; k < len; k++) t.push(words[k % words.length]);
+      page.innerHTML = '<div style="height:53px">Post</div><article id="thread" data-path="' + path + '"><div class="row"><div class="avcol"><div data-testid="Tweet-User-Avatar"></div></div><div data-testid="User-Name"><a href="/u">User ' + id + '</a></div></div>' +
+        '<div data-testid="tweetText" style="margin-top:12px">' + t.join(' ') + '</div>' + (id === '1006' ? '<div style="height:300px;margin-top:12px">' + PHOTO + '</div>' : '') +
+        (/\/article\/|\/status\/1003$/.test(path) ? '<div style="max-width:598px"><div data-testid="twitterArticleReadView" style="width:560px"><div data-testid="twitterArticleRichTextView" style="max-width:560px">' + 'Long article text. '.repeat(200) + '</div></div></div>' : '') +
+        '<div style="height:120px">Thread ' + path + '</div><a href="' + path + '"><time>1h</time></a></article><article class="reply"><a href="/u/status/' + (+id + 1) + '"><time>1m</time></a> A reply</article>';
+      if (window.__video) { // X plays a post's video by itself
+        var c = document.createElement('canvas'), v = document.createElement('video'); c.getContext('2d').fillRect(0, 0, 9, 9);
+        v.srcObject = c.captureStream(10); v.muted = true; page.appendChild(v); setInterval(function () { c.getContext('2d').fillRect(0, 0, 9, 9); }, 100); v.play().catch(function () {});
+      }
+      if (window.__focus) { var b = document.createElement('button'); b.textContent = 'x'; page.appendChild(b); b.focus(); }
+    }
   }
   function h(i) { var v = heights[items[i].id]; return v === undefined ? 250 : v; }
   function measure(it, el) {
@@ -96,11 +116,12 @@
   }
   function route() {
     var page = document.getElementById('page');
+    routes++;
     if (location.pathname === '/home') {
       if (list) return;
       page.innerHTML = '<div><div role="tablist"><button role="tab">For you</button><button role="tab">Following</button></div></div><div><div><div id="composer" style="height:116px"><div style="display:flex"><div data-testid="composerAvatar" style="width:40px;height:40px;flex:none"></div><div><div data-testid="tweetTextarea_0">Chuyen gi dang xay ra?</div><div data-testid="toolBar"><nav><div role="tablist"></div></nav><button data-testid="PostButton">Post</button></div></div></div></div></div></div><section><div><div></div></div></section>';
       list = page.querySelector('section > div > div'); cells.clear(); list.style.minHeight = '99999px'; scrollTo(0, saved); render(); scrollTo(0, saved);
-    } else { saved = scrollY; list = null; cells.clear(); page.innerHTML = '<article id="thread">Thread ' + location.pathname + (/\/article\/|\/status\/1003$/.test(location.pathname) ? '<div style="max-width:598px"><div data-testid="twitterArticleReadView" style="width:560px"><div data-testid="twitterArticleRichTextView" style="max-width:560px">' + 'Long article text. '.repeat(200) + '</div></div></div>' : '') + '</article>'; scrollTo(0, 0); }
+    } else { saved = scrollY; list = null; cells.clear(); postPage(page); scrollTo(0, 0); }
   }
   document.getElementById('react-root').addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'), a = e.target.closest('a[href]');
@@ -118,8 +139,10 @@
       document.getElementById('layers').replaceChildren(m);
     }
   });
-  addEventListener('scroll', render); addEventListener('resize', render); addEventListener('popstate', route);
-  route();
+  addEventListener('scroll', render); addEventListener('resize', render); 
+  // window.__noRouter: a router that ignores popstate.
+  function start() { if (!window.__noRouter) addEventListener('popstate', route); route(); }
+  if (lag.boot) { var main = document.querySelector('main'); main.remove(); setTimeout(function () { document.getElementById('react-root').append(main); start(); }, lag.boot); } else start();
 })();
 </script>
 </body>
