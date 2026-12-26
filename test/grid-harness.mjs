@@ -62,12 +62,18 @@ export async function open(browser, out, device, extraInit, onRoute = (r, answer
 
 // What is on screen: columns, overlaps, the largest empty run in a column, hit test
 // of every button, and X's offsets against the grid.
-export const look = (page) => page.evaluate(() => {
+export const look = (page) => page.evaluate(state);
+// The same, as the next frame is really painted: after the grid's own ResizeObserver. look()
+// can fall between X's change to a card and that observer, a state nobody sees.
+export const lookPainted = (page) => page.evaluate(`new Promise((done) => requestAnimationFrame(() => { const o = new ResizeObserver(() => { o.disconnect(); done((${state})()); }); o.observe(document.body); }))`);
+function state() {
   const host = document.querySelector('[data-fc-host]');
   if (!host) return { on: false };
   const all = [...host.children].filter((c) => c.firstElementChild && c.firstElementChild.getBoundingClientRect().height > 1)
     .map((c) => ({ c, r: c.firstElementChild.getBoundingClientRect() }));
-  const v = all.filter((o) => o.r.bottom > 0 && o.r.top < innerHeight);
+  // A card still filling is drawn (::before) at the height kept for it.
+  const end = (o) => { const b = getComputedStyle(o.c, '::before'); return b.content === 'none' ? o.r.bottom : Math.max(o.r.bottom, o.r.top + parseFloat(b.height)); };
+  const v = all.filter((o) => end(o) > 0 && o.r.top < innerHeight);
   let overlaps = 0, gap = 0, hit = 0, miss = 0;
   for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) {
     const a = v[i].r, b = v[j].r;
@@ -76,7 +82,7 @@ export const look = (page) => page.evaluate(() => {
   const n = +document.documentElement.dataset.fcCols, h = host.getBoundingClientRect();
   for (let c = 0; c < n; c++) {
     const x = h.left + h.width / n * (c + 0.5); let run = 0;
-    for (let y = Math.max(0, h.top + 2); y < innerHeight; y += 4) { run = v.some((o) => o.r.left < x && o.r.right > x && o.r.top <= y && o.r.bottom >= y) ? 0 : run + 4; gap = Math.max(gap, run); }
+    for (let y = Math.max(0, h.top + 2); y < innerHeight; y += 4) { run = v.some((o) => o.r.left < x && o.r.right > x && o.r.top <= y && end(o) >= y) ? 0 : run + 4; gap = Math.max(gap, run); }
   }
   const bar = document.getElementById('fc-fabbar').getBoundingClientRect();
   v.forEach((o) => o.c.querySelectorAll('button').forEach((b) => {
@@ -86,4 +92,4 @@ export const look = (page) => page.evaluate(() => {
   }));
   return { on: true, cols: n, lefts: new Set(v.map((o) => Math.round(o.r.left))).size, cards: v.length, overlaps, gap, hit, miss,
     ads: v.filter((o) => /Được quảng bá/.test(o.c.textContent)).length, clones: document.querySelectorAll('.fc-card, #fc-masonry').length };
-});
+}

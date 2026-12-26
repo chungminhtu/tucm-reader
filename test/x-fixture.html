@@ -13,8 +13,8 @@
   [data-testid="primaryColumn"] { width: 600px; max-width: 600px; flex-grow: 1; } /* real X: only max-width holds it at 600 */
   [data-testid="sidebarColumn"] { width: 350px; }
   .divider { border-bottom: 1px solid rgb(239, 243, 244); }
-  article { padding: 12px 16px; }
-  .row { display: flex; } .avcol { width: 40px; margin-right: 8px; flex: none; } .content { flex: 1; min-width: 0; }
+  article { padding: 12px 16px 0; }
+  .row { display: flex; } .avcol { width: 40px; margin-right: 8px; flex: none; } .content { flex: 1; min-width: 0; padding-bottom: 12px; } /* as on real X: under the buttons, in this column */
   [data-testid="Tweet-User-Avatar"] { width: 40px; height: 40px; border-radius: 50%; background: #1d9bf0; }
   .hdr { display: flex; justify-content: space-between; }
   .bar { display: flex; justify-content: space-between; margin-top: 8px; }

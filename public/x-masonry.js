@@ -25,7 +25,7 @@
   if (inDialog) {
     try { if (window.frameElement.id !== 'fc-dialog-frame') return; } catch (e) { return; }
   }
-  var GAP = 10; // px between cards (4 on a phone, see measure)
+  var GAP = 10; // px between cards (4 on a phone or any touch screen, see measure)
   var HOLD = 1000; // ms a remounted card keeps its known height while X fills it again
   var CELL = '[data-testid="cellInnerDiv"]';
 
@@ -222,7 +222,8 @@
       if (h > 1 && !held) { var links = linksOf(cell); rec.up = links.up; rec.down = links.down; }
       if (h <= 1 || rec.gone) h = 0; // X's empty separators and hidden ads take no room
       // While X fills a remounted card it is first shorter, or for a moment taller.
-      if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { h = rec.h; relayoutSoon(rec.hold); }
+      if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { rec.box = h < rec.h; h = rec.h; relayoutSoon(rec.hold); }
+      else rec.box = false;
       if (h !== rec.h) { rec.since = Date.now(); rec.settled = false; } // accepted height: X is filling again
       rec.h = h;
       if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'], childList: true }); }
@@ -252,6 +253,9 @@
       setVar(rec.el, '--fc-x', rec.col * (colW + GAP) + 'px');
       setVar(rec.el, '--fc-y', rec.y + shift + 'px');
       setVar(rec.el, '--fc-h', after - rec.base + 'px');
+      // Still filling: draw the card at the height kept for it, or its place looks like a hole.
+      if (rec.box) setVar(rec.el, '--fc-box', rec.h + 'px'); else if (rec.el.style.getPropertyValue('--fc-box')) rec.el.style.removeProperty('--fc-box');
+      if (rec.el.hasAttribute('data-fc-filling') !== !!rec.box) rec.el.toggleAttribute('data-fc-filling', !!rec.box);
     }
     lastShift = shift; lastEnd = end;
     presize(false);
@@ -344,6 +348,10 @@
     }
     return { up: up, down: hasLine(av.parentElement) };
   }
+  // New font or text size: the heights kept for unmounted cards are of the old text. A card
+  // that comes back taller must grow at once, not be held short under the next card.
+  function unsettle() { order.forEach(function (r) { r.settled = false; }); }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', unsettle);
   var soon = 0;
   function relayoutSoon(at) {
     if (soon) return;
@@ -353,7 +361,7 @@
   function measure() {
     if (!host) return;
     var n = colCount();
-    GAP = viewWidth() < 600 ? 4 : 10;
+    GAP = viewWidth() < 600 || matchMedia('(pointer: coarse)').matches ? 4 : 10;
     var root = document.documentElement;
     var w = n > 1 ? Math.floor((host.clientWidth - (n - 1) * GAP) / n) : 0;
     if (n === cols && w === colW) return;
@@ -394,7 +402,8 @@
     cellMo.disconnect(); sizeRo.disconnect();
     for (var i = 0; i < host.children.length; i++) {
       var s = host.children[i].style;
-      s.removeProperty('--fc-x'); s.removeProperty('--fc-y'); s.removeProperty('--fc-h');
+      s.removeProperty('--fc-x'); s.removeProperty('--fc-y'); s.removeProperty('--fc-h'); s.removeProperty('--fc-box');
+      host.children[i].removeAttribute('data-fc-filling');
     }
     host.removeAttribute('data-fc-host');
     wide.forEach(function (p) { p.removeAttribute('data-fc-wide'); });
@@ -704,11 +713,13 @@
           (document.head || document.documentElement).appendChild(style);
         }
         if (style.textContent !== response.css) style.textContent = response.css;
+        unsettle(); // the userscript's faces are ready here, without a loadingdone event
       }
     );
   }
 
   function applyTypography(s) {
+    unsettle();
     var on = !s.features || s.features.typography !== false;
     var style = document.getElementById('fc-x-type');
     if (!style) {

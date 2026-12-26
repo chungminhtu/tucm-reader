@@ -92,6 +92,32 @@ html.fc-multi [data-fc-card] > div {
   border: 1px solid rgba(128, 128, 128, 0.25) !important;
   border-radius: 14px;
 }
+/* Touch, columns: also less room under the buttons and smaller corners. The buttons
+   themselves keep X's size. */
+@media (pointer: coarse) {
+  html.fc-multi [data-fc-av] + * {
+    padding-bottom: 6px !important;
+  }
+  html.fc-multi [data-fc-card] > div {
+    border-radius: 8px;
+  }
+}
+/* X is still filling a card that came back: its outline at the height kept for it. */
+html.fc-multi [data-fc-filling]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--fc-box);
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 14px;
+}
+@media (pointer: coarse) {
+  html.fc-multi [data-fc-filling]::before { border-radius: 8px; }
+}
+html.fc-multi [data-fc-filling] > div { border-color: transparent !important; }
 /* Posts X joins with a line: one card, one under the other. */
 html.fc-multi [data-fc-joined] > div {
   border-top: 0 !important;
@@ -193,8 +219,8 @@ html.fc-home [data-fc-hdr] {
   background: #1a8cd8;
 }
 
-/* Phone columns: cards touch, one divider per post, tighter padding. */
-@media (max-width: 599px) {
+/* Phone, and touch screens of any width (foldable, tablet): tighter padding. */
+@media (max-width: 599px), (pointer: coarse) {
   [data-fc-host] article {
     padding-left: 8px !important;
     padding-right: 8px !important;
