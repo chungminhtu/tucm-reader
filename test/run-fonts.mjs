@@ -59,13 +59,17 @@ const checks = {}, info = {};
 {
   const dist = process.env.DIST || path.join(root, 'dist'); // DIST=<folder>: another build
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'tucm-font-')), {
-    headless: false, executablePath: chromePath(),
-    args: ['--headless=new', `--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+    headless: true, executablePath: chromePath(), ignoreDefaultArgs: ['--disable-extensions'],
+    args: ['--enable-unsafe-extension-debugging'],
     viewport: { width: 1440, height: 900 }, recordVideo: { dir: out, size: { width: 1440, height: 900 } },
   });
-  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   await ctx.route('https://x.com/**', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: fs.readFileSync(path.join(root, 'test/x-fixture.html'), 'utf8') }));
-  const page = await ctx.newPage(); await page.goto('https://x.com/home');
+  const page = await ctx.newPage();
+  // Newer Chrome dropped --load-extension: load the unpacked build through CDP, as run-frame.mjs does.
+  const cdp = await ctx.browser()?.newBrowserCDPSession() ?? await ctx.newCDPSession(page);
+  await cdp.send('Extensions.loadUnpacked', { path: dist });
+  let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker', { timeout: 15000 });
+  await page.goto('https://x.com/home');
   await page.waitForSelector('[data-fc-host] article', { timeout: 10000 });
   const set = (v) => sw.evaluate((v) => chrome.storage.local.set(v), v);
   const css = () => page.evaluate(() => { const t = (document.getElementById('fc-x-font') || {}).textContent || ''; const b = t.match(/@font-face\s*\{[^}]*\}/g) || []; return { fam: (/font-family:\s*'([^']+)/.exec(t) || [])[1], n: b.length, inlined: b.filter((x) => /url\(data:font\/woff2/.test(x)).length, latin: b.some((x) => /U\+0+-0*FF/i.test(x)), viet: b.some((x) => /U\+1EA0-1EF9/i.test(x)) }; });

@@ -244,10 +244,17 @@ html.fc-home [data-fc-card] > div {
   }
 }
 
-/* Phone: the button bar sits at the bottom edge (x-masonry.js placeFabBar lifts
-   it while X's BottomBar is on screen). */
-@media (max-width: 599px) {
-  #fc-fabbar { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+/* Phone / touch screens: the buttons form one vertical strip on the right side,
+   with padding to the bottom so they never cover X's bottom nav or floating
+   buttons (x-masonry.js placeFabBar lifts it further over BottomBar). */
+@media (max-width: 599px), (pointer: coarse) {
+  #fc-fabbar {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    right: 8px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* No browser pull-to-refresh / scroll chaining on any X page (grid and normal

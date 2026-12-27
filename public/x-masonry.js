@@ -29,10 +29,17 @@
   var HOLD = 1000; // ms a remounted card keeps its known height while X fills it again
   var CELL = '[data-testid="cellInnerDiv"]';
 
+  // Grid pages: the home timeline and a user's profile timeline (/user). X's own
+  // routes (search, explore, settings...) and single posts/articles stay as X has them.
+  var OFF_PATHS = {};
+  ('explore search notifications messages settings compose intent share login signup logout jobs tos privacy about help account i new connect_people onboarding lists bookmarks communities premium verified download rules safety mobile').split(' ').forEach(function (s) { OFF_PATHS[s] = 1; });
   function isHome() {
     var h = location.hostname.replace(/^www\./, '');
     if (h !== 'x.com' && !/twitter\.com$/.test(h)) return false;
-    return location.pathname === '/home' || location.pathname === '/';
+    var p = location.pathname;
+    if (p === '/home' || p === '/') return true;
+    var m = /^\/([A-Za-z0-9_]{1,15})\/?$/.exec(p);
+    return !!m && !OFF_PATHS[m[1].toLowerCase()];
   }
   // Not innerWidth: on a phone that grows when one post is wider than the screen,
   // and the grid would switch to the tablet column count.
@@ -563,12 +570,14 @@
     if (top && dy > 0 && dy > Math.abs(dx)) e.stopPropagation();
   }, { capture: true, passive: true });
 
-  // Phone: keep the button bar at the bottom edge; lift it only while X's own
-  // bottom nav (BottomBar) is on screen, so it never covers the nav icons.
+  // Phone / any touch screen: the buttons are a vertical strip on the right side
+  // (x.css), lifted clear of X's bottom nav (BottomBar) and its floating buttons so
+  // they never cover X's own controls; 76px padding stays under the strip.
   function placeFabBar() {
     var bar = document.getElementById('fc-fabbar');
     if (!bar) return;
-    if (viewWidth() >= 600) { bar.style.bottom = ''; return; }
+    var touch = viewWidth() < 600 || matchMedia('(pointer: coarse)').matches;
+    if (!touch) { bar.style.bottom = ''; return; }
     var lift = 0;
     var bb = document.querySelector('[data-testid="BottomBar"]');
     if (bb) {
@@ -582,7 +591,7 @@
         if (op > 0.6 && hit && bb.contains(hit)) lift = Math.max(0, window.innerHeight - r.top);
       }
     }
-    bar.style.bottom = 'calc(' + (lift + 8) + 'px + env(safe-area-inset-bottom, 0px))';
+    bar.style.bottom = 'calc(' + Math.max(76, lift + 8) + 'px + env(safe-area-inset-bottom, 0px))';
   }
   setInterval(placeFabBar, 250);
 

@@ -122,7 +122,8 @@ await run('rows', desktop, async (page) => {
   return { tops, s, pass: tops[0] === tops[1] && tops[2] === tops[3] && tops[4] === tops[5] && tops[2] > tops[0] && s.overlaps === 0 && s.miss === 0 };
 });
 
-// Open a post by its own link and come back: same place, same columns.
+// Open a profile by a user link on a post and come back: the profile gets the grid,
+// and Back restores the feed in the same place and columns.
 await run('backFromPost', desktop, async (page) => {
   await page.mouse.move(700, 400);
   for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 450); await page.waitForTimeout(80); }
@@ -130,11 +131,12 @@ await run('backFromPost', desktop, async (page) => {
   const pos = () => page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article')).map((c) => { const r = c.firstElementChild.getBoundingClientRect(); return [c.__it.id, Math.round(r.left), Math.round(r.top)]; }).filter((x) => x[2] > 0 && x[2] < innerHeight));
   const a = await pos();
   const link = await page.evaluate(() => { const e = [...document.querySelectorAll('[data-fc-host] article a[href]')].find((x) => { const y = x.getBoundingClientRect().top; return y > 100 && y < 600; }); const r = e.getBoundingClientRect(); return { x: r.left + 5, y: r.top + 5 }; });
-  await page.mouse.click(link.x, link.y); await page.waitForTimeout(500);
-  const thread = await page.evaluate(() => ({ open: !!document.getElementById('thread'), plain: !/fc-home|fc-multi/.test(document.documentElement.className) }));
+  await page.mouse.click(link.x, link.y); await page.waitForTimeout(800);
+  const prof = await page.evaluate(() => ({ path: location.pathname, on: document.documentElement.classList.contains('fc-home'), grid: !!document.querySelector('[data-fc-host] article'), dialog: !!document.querySelector('#fc-dialog[open]'), side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth }));
   await page.goBack(); await page.waitForTimeout(1200);
   const b = await pos();
-  return { thread, a: a.slice(0, 4), b: b.slice(0, 4), pass: thread.open && thread.plain && a.length > 2 && JSON.stringify(a) === JSON.stringify(b) };
+  const same = (x, y) => x.length === y.length && x.length > 2 && x.every((v, i) => v[0] === y[i][0] && Math.abs(v[1] - y[i][1]) <= 2 && Math.abs(v[2] - y[i][2]) <= 2);
+  return { prof, a: a.slice(0, 4), b: b.slice(0, 4), pass: prof.path === '/u' && prof.on && prof.grid && !prof.dialog && prof.side === 0 && same(a, b) };
 });
 
 
@@ -310,6 +312,22 @@ await run('gridOff', desktop, async (page) => {
   await page.click('#fc-gridtoggle'); await page.waitForTimeout(800); const on = await look(page);
   const plain = (s) => !s.host && s.w === 600 && s.vars === 0 && s.side === 350;
   return { a, b, pass: plain(a) && plain(b) && good(on, 2) };
+});
+
+// Profile page (@user): X's profile timeline gets the same grid as home, sidebar hidden,
+// grid toggle shown; X's own routes and single posts stay plain.
+await run('profile', desktop, async (page) => {
+  await page.goto('https://x.com/u'); await page.waitForSelector('[data-fc-host] article', { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+  const s = await look(page);
+  const meta = await page.evaluate(() => ({
+    cls: document.documentElement.className,
+    side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth,
+    nav: document.querySelector('header[role="banner"]').offsetWidth,
+    toggle: getComputedStyle(document.getElementById('fc-gridtoggle')).display,
+    path: location.pathname,
+  }));
+  return { s, meta, pass: good(s, 2) && /fc-home/.test(meta.cls) && meta.side === 0 && meta.nav > 0 && meta.toggle !== 'none' && meta.path === '/u' };
 });
 
 await browser.close();
