@@ -29,8 +29,9 @@
   var HOLD = 1000; // ms a remounted card keeps its known height while X fills it again
   var CELL = '[data-testid="cellInnerDiv"]';
 
-  // Grid pages: the home timeline and a user's profile timeline (/user). X's own
-  // routes (search, explore, settings...) and single posts/articles stay as X has them.
+  // Grid pages: the home timeline and a user's profile timelines (/user and its tabs:
+  // with_replies, reposts, media...). X's own routes (search, explore, settings...)
+  // and single posts/articles stay as X has them.
   var OFF_PATHS = {};
   ('explore search notifications messages settings compose intent share login signup logout jobs tos privacy about help account i new connect_people onboarding lists bookmarks communities premium verified download rules safety mobile').split(' ').forEach(function (s) { OFF_PATHS[s] = 1; });
   function isHome() {
@@ -38,7 +39,7 @@
     if (h !== 'x.com' && !/twitter\.com$/.test(h)) return false;
     var p = location.pathname;
     if (p === '/home' || p === '/') return true;
-    var m = /^\/([A-Za-z0-9_]{1,15})\/?$/.exec(p);
+    var m = /^\/([A-Za-z0-9_]{1,15})(?:\/(with_replies|replies|reposts|media|likes|articles|topics|highlights|lists)\/?)?\/?$/.exec(p);
     return !!m && !OFF_PATHS[m[1].toLowerCase()];
   }
   // Not innerWidth: on a phone that grows when one post is wider than the screen,
@@ -570,14 +571,12 @@
     if (top && dy > 0 && dy > Math.abs(dx)) e.stopPropagation();
   }, { capture: true, passive: true });
 
-  // Phone / any touch screen: the buttons are a vertical strip on the right side
-  // (x.css), lifted clear of X's bottom nav (BottomBar) and its floating buttons so
-  // they never cover X's own controls; 76px padding stays under the strip.
+  // The buttons are always a vertical strip on the right side (x.css), lifted
+  // clear of X's bottom nav (BottomBar) and its floating buttons so they never
+  // cover X's own controls; 76px padding stays under the strip.
   function placeFabBar() {
     var bar = document.getElementById('fc-fabbar');
     if (!bar) return;
-    var touch = viewWidth() < 600 || matchMedia('(pointer: coarse)').matches;
-    if (!touch) { bar.style.bottom = ''; return; }
     var lift = 0;
     var bb = document.querySelector('[data-testid="BottomBar"]');
     if (bb) {

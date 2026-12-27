@@ -314,20 +314,33 @@ await run('gridOff', desktop, async (page) => {
   return { a, b, pass: plain(a) && plain(b) && good(on, 2) };
 });
 
-// Profile page (@user): X's profile timeline gets the same grid as home, sidebar hidden,
-// grid toggle shown; X's own routes and single posts stay plain.
+// Profile page (@user) and its tabs (with_replies, reposts, media): X's profile timeline
+// gets the same grid as home, sidebar hidden, grid toggle shown; desktop buttons are
+// the same right-side strip with bottom padding.
 await run('profile', desktop, async (page) => {
-  await page.goto('https://x.com/u'); await page.waitForSelector('[data-fc-host] article', { timeout: 10000 }).catch(() => {});
-  await page.waitForTimeout(1200);
-  const s = await look(page);
-  const meta = await page.evaluate(() => ({
-    cls: document.documentElement.className,
-    side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth,
-    nav: document.querySelector('header[role="banner"]').offsetWidth,
-    toggle: getComputedStyle(document.getElementById('fc-gridtoggle')).display,
-    path: location.pathname,
-  }));
-  return { s, meta, pass: good(s, 2) && /fc-home/.test(meta.cls) && meta.side === 0 && meta.nav > 0 && meta.toggle !== 'none' && meta.path === '/u' };
+  const tabs = {};
+  for (const path of ['/u', '/u/with_replies', '/u/reposts', '/u/media']) {
+    await page.goto('https://x.com' + path); await page.waitForSelector('[data-fc-host] article', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    const s = await look(page);
+    const meta = await page.evaluate(() => ({
+      cls: document.documentElement.className,
+      side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth,
+      nav: document.querySelector('header[role="banner"]').offsetWidth,
+      toggle: getComputedStyle(document.getElementById('fc-gridtoggle')).display,
+      path: location.pathname,
+    }));
+    tabs[path] = { s, meta, pass: good(s, 2) && /fc-home/.test(meta.cls) && meta.side === 0 && meta.nav > 0 && meta.toggle !== 'none' && meta.path === path };
+  }
+  const bar = await page.evaluate(() => {
+    const b = document.getElementById('fc-fabbar'), r = b.getBoundingClientRect();
+    const btns = [...b.querySelectorAll('button')].map((e) => { const q = e.getBoundingClientRect(); return { id: e.id, x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) }; }).filter((q) => q.w > 0 && q.h > 0).sort((a, c) => a.y - c.y);
+    return { dir: getComputedStyle(b).flexDirection, bottom: Math.round(innerHeight - r.bottom), iw: innerWidth, btns };
+  });
+  const strip = bar.dir === 'column' && bar.bottom >= 60 && bar.btns.length >= 2 &&
+    bar.btns.every((x) => Math.abs(x.x + x.w - (bar.btns[0].x + bar.btns[0].w)) <= 2 && x.x + x.w <= bar.iw) &&
+    bar.btns.every((x, i, a) => i === 0 || x.y >= a[i - 1].y + a[i - 1].h);
+  return { tabs, bar, pass: Object.values(tabs).every((t) => t.pass) && strip };
 });
 
 await browser.close();

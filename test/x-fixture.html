@@ -117,7 +117,7 @@
   function route() {
     var page = document.getElementById('page');
     routes++;
-    var prof = /^\/([A-Za-z0-9_]{1,15})\/?$/.test(location.pathname) && !/^\/(home|explore|search|notifications|messages|settings|compose|i|intent|login|signup)\/?$/i.test(location.pathname);
+    var prof = /^\/([A-Za-z0-9_]{1,15})(?:\/(with_replies|replies|reposts|media|likes|articles|topics|highlights|lists))?\/?$/.test(location.pathname) && !/^\/(home|explore|search|notifications|messages|settings|compose|i|intent|login|signup)\/?$/i.test(location.pathname);
     if (location.pathname === '/home' || prof) {
       if (list && list.getAttribute('data-path') === location.pathname) return;
       if (list && prof) saved = scrollY; // leaving the feed for a profile: keep the feed position
