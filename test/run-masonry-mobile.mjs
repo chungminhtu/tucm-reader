@@ -33,12 +33,12 @@ res.quotes = await page.evaluate(async (html) => {
   box.innerHTML = html; const art = box.querySelector('article');
   cell.firstElementChild.replaceChildren(art);
   const wrap = document.createElement('div');
-  wrap.innerHTML = '<article><time>1h</time><div role="link" id="qa"><div data-testid="User-Name">Author</div><div id="qa-row" style="display:flex;flex-direction:row"><div style="flex:0 0 auto;width:100%"><div data-testid="article-cover-image" style="height:140px"></div></div><div style="flex:8 1 0%;min-width:0"><div data-testid="tweetText">Long quoted article text that used to wrap one character per line at zero width.</div></div></div></div></article>';
+  wrap.innerHTML = '<article><time>1h</time><div role="link" id="qa" style="padding:12px"><div data-testid="User-Name">Author</div><div id="qa-row" style="display:flex;flex-direction:row"><div style="flex:0 0 auto;width:100%"><div data-testid="article-cover-image" style="height:140px"></div></div><div style="flex:8 1 0%;min-width:0"><div data-testid="tweetText">Long quoted article text that used to wrap one character per line at zero width.</div></div></div></div></article>';
   const other = [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article'))[1];
   other.firstElementChild.replaceChildren(wrap.firstChild);
   await new Promise((r) => setTimeout(r, 500));
   const m = document.querySelector('[data-testid="testCondensedMedia"]'), t = document.querySelector('#qa-row [data-testid="tweetText"]').getBoundingClientRect();
-  return { condensed: getComputedStyle(m.parentElement).flexDirection, article: getComputedStyle(document.getElementById('qa-row')).flexDirection, tW: Math.round(t.width), quoteBg: getComputedStyle(document.getElementById('qa')).backgroundColor };
+  return { condensed: getComputedStyle(m.parentElement).flexDirection, article: getComputedStyle(document.getElementById('qa-row')).flexDirection, tW: Math.round(t.width), quoteBg: getComputedStyle(document.getElementById('qa')).backgroundColor, quotePad: getComputedStyle(document.getElementById('qa')).paddingLeft };
 }, fs.readFileSync(path.join(root, 'test/fixtures/live-quote-compact-card.html'), 'utf8'));
 res.navToggle = await page.evaluate(() => { const b = document.getElementById('fc-navtoggle'); return b ? getComputedStyle(b).display : 'absent'; });
 // Phone buttons: one vertical strip on the right side, padding to the bottom, not
@@ -65,7 +65,7 @@ const checks = {
   twoColumns: res.two.cols === 2 && res.two.lefts === 2 && res.two.overlaps === 0 && res.two.gap <= 24 && res.two.miss === 0 && res.two.clones === 0,
   tap: res.tap.length === 1 && res.tap[0].act === 'like' && res.tap[0].trusted,
   bookerly: /^"?Bookerly"?, "?Literata/.test(res.bookerly.stack) && res.bookerly.loaded && /Literata/.test(res.bookerly.status),
-  quotes: res.quotes.condensed === 'column' && res.quotes.article === 'column' && res.quotes.tW >= 120 && res.quotes.quoteBg === 'rgba(128, 128, 128, 0.12)',
+  quotes: res.quotes.condensed === 'column' && res.quotes.article === 'column' && res.quotes.tW >= 120 && res.quotes.quoteBg === 'rgba(128, 128, 128, 0.12)' && res.quotes.quotePad === '6px',
   navToggleAbsent: res.navToggle === 'none' || res.navToggle === 'absent',
   fabbarStrip: res.fabbar.dir === 'column' && res.fabbar.bottom >= 60 && res.fabbar.liftedBottom >= 60 && res.fabbar.btns.length >= 2 &&
     res.fabbar.btns.every((b) => Math.abs(b.x + b.w - (res.fabbar.btns[0].x + res.fabbar.btns[0].w)) <= 2) &&

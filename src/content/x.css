@@ -263,9 +263,21 @@ html, body {
   overscroll-behavior-y: none !important;
 }
 
-/* Quoted post: a light gray box, so a quote is clear from the post around it. */
+/* Quoted post: a light gray box, so a quote is clear from the post around it.
+   X pads its quote box 12px; in a grid card or reading column that is too much, so
+   the box keeps a tighter padding. */
 [data-fc-quote] {
   background-color: rgba(128, 128, 128, 0.12) !important;
+}
+html.fc-home [data-fc-quote],
+html.fc-read [data-fc-quote] {
+  padding: 8px !important;
+}
+@media (pointer: coarse), (max-width: 599px) {
+  html.fc-home [data-fc-quote],
+  html.fc-read [data-fc-quote] {
+    padding: 6px !important;
+  }
 }
 
 /* Quoted X Article: X places the full-width article card (article-cover-image)
@@ -345,7 +357,10 @@ html, body {
 .fc-pv-pic { display: block; width: 100%; max-height: 510px; object-fit: cover; }
 .fc-pv-cover { display: block; width: 100%; object-fit: cover; }
 .fc-pv-title { margin: 16px 0; font-size: 32px; line-height: 1.2; font-weight: 700; }
-.fc-pv-quote { margin-top: 12px; padding: 12px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 16px; }
+.fc-pv-quote { margin-top: 12px; padding: 8px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 16px; }
+@media (pointer: coarse), (max-width: 599px) {
+  .fc-pv-quote { padding: 6px; }
+}
 .fc-pv-quote .fc-pv-text { margin-top: 4px; }
 .fc-pv-wait {
   width: 24px;
