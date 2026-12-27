@@ -2,7 +2,10 @@
 # Stop hook: chạy build thật + suite test thật trước khi agent được dừng.
 # Exit 0 = cho dừng; exit 2 = chặn dừng và báo lỗi vào stderr.
 # Bỏ qua kiểm tra file chưa commit khi VERIFY_ALLOW_DIRTY=1.
-# VERIFY_FULL=1: luôn chạy cả run-autoupdate (5 phút).
+# VERIFY_FULL=1: luôn chạy cả 8 suite (kể cả run-autoupdate).
+# VERIFY_BASE=<ref>: đổi mốc diff để thử (mặc định HEAD~1).
+# Chỉ chạy test suite khi diff đụng code (public/, src/, userscript/,
+# manifest.config.ts, package.json); còn lại chỉ build + kiểm version.
 set -u
 ROOT="${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}"
 cd "$ROOT" || { echo "VERIFY FAIL: không vào được $ROOT" >&2; exit 2; }
@@ -23,6 +26,14 @@ RESTORE_US=1
 restore_us() {
   [ "$RESTORE_US" = 1 ] && [ -f "$US_BAK" ] && cp "$US_BAK" "$US_FILE"
   rm -f "$US_BAK"
+}
+restore_ready() {
+  if [ -f "$READY_BAK" ]; then
+    bakv="$(node -e 'const fs=require("fs");try{console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).version||"")}catch(e){}' "$READY_BAK" 2>/dev/null || true)"
+    pkgv="$(node -p "require('./package.json').version" 2>/dev/null || true)"
+    [ "$bakv" = "$pkgv" ] && cp "$READY_BAK" dist/ready.json
+    rm -f "$READY_BAK"
+  fi
 }
 fail() { echo "VERIFY FAIL: $1" >&2; rm -f "$READY_BAK"; restore_us; exit 2; }
 
@@ -50,9 +61,18 @@ fi
 
 node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json","utf8")).version;const m=JSON.parse(fs.readFileSync("dist/manifest.json","utf8")).version;const u=JSON.parse(fs.readFileSync("dist/update.json","utf8")).version;if(p!==m||p!==u){console.error("version mismatch",p,m,u);process.exit(1)}' || fail "dist/manifest.json hoặc dist/update.json không khớp version package.json"
 
-# run-autoupdate is 5 minutes: run it only when the diff touches updater code, or VERIFY_FULL=1.
+BASE="${VERIFY_BASE:-$(git rev-parse --verify HEAD~1 2>/dev/null || true)}"
 FULL="${VERIFY_FULL:-0}"
-BASE="$(git rev-parse --verify HEAD~1 2>/dev/null || true)"
+
+# Test suites only when the diff touches code files; docs/.claude changes get build+version only.
+if [ "$FULL" != 1 ] && [ -n "$BASE" ] && ! git diff --name-only "$BASE" -- public src userscript manifest.config.ts package.json | grep -q .; then
+  restore_us
+  restore_ready
+  echo "VERIFY PASS: 2 bản build + version khớp (bỏ test suite vì diff không đụng code); log ở $LOG" >&2
+  exit 0
+fi
+
+# run-autoupdate is 5 minutes: run it only when the diff touches updater code, or VERIFY_FULL=1.
 [ -z "$BASE" ] && FULL=1
 if [ "$FULL" != 1 ] && [ -n "$BASE" ] && git diff --name-only "$BASE" -- public/x-update.js src/background.ts manifest.config.ts public/update.js src/content/x-update.js | grep -q .; then
   FULL=1
@@ -70,11 +90,6 @@ for t in $SUITES; do
 done
 
 restore_us
-if [ -f "$READY_BAK" ]; then
-  bakv="$(node -e 'const fs=require("fs");try{console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).version||"")}catch(e){}' "$READY_BAK" 2>/dev/null || true)"
-  pkgv="$(node -p "require('./package.json').version" 2>/dev/null || true)"
-  [ "$bakv" = "$pkgv" ] && cp "$READY_BAK" dist/ready.json
-  rm -f "$READY_BAK"
-fi
+restore_ready
 if [ "$FULL" = 1 ]; then echo "VERIFY PASS: 2 bản build + 8 suite thật (có autoupdate); log ở $LOG" >&2; else echo "VERIFY PASS: 2 bản build + 7 suite thật (bỏ autoupdate vì diff không đụng updater); log ở $LOG" >&2; fi
 exit 0
