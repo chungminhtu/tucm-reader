@@ -42,6 +42,23 @@ if [ "${VERIFY_ALLOW_DIRTY:-0}" != 1 ]; then
   [ -n "$dirty" ] && fail "còn file đã thay đổi chưa commit: $dirty"
 fi
 
+# Decide before building: build.py rewrites userscript/dist with a timestamp, which
+# would otherwise make every run look like a code change.
+BASE="${VERIFY_BASE:-$(git rev-parse --verify HEAD~1 2>/dev/null || true)}"
+FULL="${VERIFY_FULL:-0}"
+HEAD_HASH="$(git rev-parse HEAD 2>/dev/null || true)"
+PASS_MARK="artifacts/.verify-pass-head"
+CODE_DIFF=1
+if [ "$FULL" != 1 ] && [ -n "$BASE" ] && ! git diff --name-only "$BASE" -- public src userscript manifest.config.ts package.json | grep -q .; then
+  CODE_DIFF=0
+fi
+# Same HEAD, clean tree, already passed the suites in an earlier stop: skip them.
+if [ "$CODE_DIFF" = 1 ] && [ "$FULL" != 1 ] && [ -n "$HEAD_HASH" ] && [ -f "$PASS_MARK" ] \
+  && [ "$(cat "$PASS_MARK" 2>/dev/null)" = "$HEAD_HASH" ] \
+  && [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then
+  CODE_DIFF=0
+fi
+
 npm run build >>"$LOG" 2>&1 || fail "npm run build failed (xem $LOG)"
 python3 userscript/build.py >>"$LOG" 2>&1 || fail "python3 userscript/build.py failed (xem $LOG)"
 
@@ -61,14 +78,10 @@ fi
 
 node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json","utf8")).version;const m=JSON.parse(fs.readFileSync("dist/manifest.json","utf8")).version;const u=JSON.parse(fs.readFileSync("dist/update.json","utf8")).version;if(p!==m||p!==u){console.error("version mismatch",p,m,u);process.exit(1)}' || fail "dist/manifest.json hoặc dist/update.json không khớp version package.json"
 
-BASE="${VERIFY_BASE:-$(git rev-parse --verify HEAD~1 2>/dev/null || true)}"
-FULL="${VERIFY_FULL:-0}"
-
-# Test suites only when the diff touches code files; docs/.claude changes get build+version only.
-if [ "$FULL" != 1 ] && [ -n "$BASE" ] && ! git diff --name-only "$BASE" -- public src userscript manifest.config.ts package.json | grep -q .; then
+if [ "$CODE_DIFF" = 0 ]; then
   restore_us
   restore_ready
-  echo "VERIFY PASS: 2 bản build + version khớp (bỏ test suite vì diff không đụng code); log ở $LOG" >&2
+  echo "VERIFY PASS: 2 bản build + version khớp (bỏ test suite vì diff không đụng code hoặc HEAD này đã PASS trước đó); log ở $LOG" >&2
   exit 0
 fi
 
@@ -91,5 +104,6 @@ done
 
 restore_us
 restore_ready
+if [ -n "$HEAD_HASH" ] && [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then printf '%s' "$HEAD_HASH" > "$PASS_MARK"; fi
 if [ "$FULL" = 1 ]; then echo "VERIFY PASS: 2 bản build + 8 suite thật (có autoupdate); log ở $LOG" >&2; else echo "VERIFY PASS: 2 bản build + 7 suite thật (bỏ autoupdate vì diff không đụng updater); log ở $LOG" >&2; fi
 exit 0
