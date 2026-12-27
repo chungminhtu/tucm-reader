@@ -10,11 +10,21 @@ export XAB_CHROME="${XAB_CHROME:-/Applications/Google Chrome.app/Contents/MacOS/
 mkdir -p artifacts
 LOG="artifacts/verify-last.log"
 : > "$LOG"
-fail() { echo "VERIFY FAIL: $1" >&2; rm -f artifacts/.ready.json.bak; exit 2; }
 
-# npm run build deletes dist/ready.json; keep it and restore it when the build+tests pass.
+# npm run build deletes dist/ready.json; build.py rewrites userscript/dist with a
+# timestamp line. Keep both and undo the timestamp-only change when tests pass.
 READY_BAK="artifacts/.ready.json.bak"
+US_BAK="artifacts/.userscript.js.bak"
+US_FILE="userscript/dist/x-masonry.user.js"
 if [ -f dist/ready.json ]; then cp dist/ready.json "$READY_BAK"; else rm -f "$READY_BAK"; fi
+if [ -f "$US_FILE" ]; then cp "$US_FILE" "$US_BAK"; else rm -f "$US_BAK"; fi
+RESTORE_US=1
+
+restore_us() {
+  [ "$RESTORE_US" = 1 ] && [ -f "$US_BAK" ] && cp "$US_BAK" "$US_FILE"
+  rm -f "$US_BAK"
+}
+fail() { echo "VERIFY FAIL: $1" >&2; rm -f "$READY_BAK"; restore_us; exit 2; }
 
 if [ "${VERIFY_ALLOW_DIRTY:-0}" != 1 ]; then
   dirty="$(git status --porcelain --untracked-files=no 2>/dev/null)"
@@ -23,6 +33,20 @@ fi
 
 npm run build >>"$LOG" 2>&1 || fail "npm run build failed (xem $LOG)"
 python3 userscript/build.py >>"$LOG" 2>&1 || fail "python3 userscript/build.py failed (xem $LOG)"
+
+# Built userscript must match the committed one except the @version timestamp.
+# A real code difference means the agent did not commit the rebuilt userscript:
+# leave the fresh build in place so the dirty check asks for it on the next stop.
+if [ -f "$US_BAK" ] && ! cmp -s "$US_BAK" "$US_FILE"; then
+  grep -v '^// @version' "$US_BAK" > artifacts/.us-a.txt
+  grep -v '^// @version' "$US_FILE" > artifacts/.us-b.txt
+  if ! cmp -s artifacts/.us-a.txt artifacts/.us-b.txt; then
+    RESTORE_US=0
+    rm -f artifacts/.us-a.txt artifacts/.us-b.txt
+    fail "userscript/dist/x-masonry.user.js khác bản build — cần commit bản build mới"
+  fi
+  rm -f artifacts/.us-a.txt artifacts/.us-b.txt
+fi
 
 node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json","utf8")).version;const m=JSON.parse(fs.readFileSync("dist/manifest.json","utf8")).version;const u=JSON.parse(fs.readFileSync("dist/update.json","utf8")).version;if(p!==m||p!==u){console.error("version mismatch",p,m,u);process.exit(1)}' || fail "dist/manifest.json hoặc dist/update.json không khớp version package.json"
 
@@ -45,6 +69,7 @@ for t in $SUITES; do
   fi
 done
 
+restore_us
 if [ -f "$READY_BAK" ]; then
   bakv="$(node -e 'const fs=require("fs");try{console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).version||"")}catch(e){}' "$READY_BAK" 2>/dev/null || true)"
   pkgv="$(node -p "require('./package.json').version" 2>/dev/null || true)"
