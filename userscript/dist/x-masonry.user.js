@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1228.0835
+// @version      2026.1228.0923
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -941,8 +941,8 @@ const chrome = (() => {
     var hold = ['fc-fabbar', 'xab-panel'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
     hold.forEach(function (e) { e.style.pointerEvents = 'none'; });
     try {
-      for (var y = vh - 4; y > vh * 0.45; y -= 14) {
-        for (var x = vw - 4; x > vw - Math.min(vw, 520); x -= 14) {
+      for (var y = vh - 4; y > vh * 0.45; y -= 28) {
+        for (var x = vw - 4; x > vw - Math.min(vw, 520); x -= 28) {
           var n = document.elementFromPoint(x, y);
           if (!n || ours(n)) continue;
           for (; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentElement) {
@@ -995,8 +995,16 @@ const chrome = (() => {
     bar.style.right = sp.right + 'px';
     bar.style.bottom = 'calc(' + sp.bottom + 'px + env(safe-area-inset-bottom, 0px))';
   }
-  setInterval(placeFabBar, 250);
-  window.addEventListener('resize', placeFabBar);
+  // One scan per frame at most, none while the tab is hidden; X's floating buttons come and go
+  // without an event we can see, so a slow sweep (2 s) stays; none while the post dialog is open.
+  var placeQueued = false;
+  function schedulePlace() {
+    if (placeQueued || document.hidden || document.querySelector('#fc-dialog[open]')) return;
+    placeQueued = true;
+    requestAnimationFrame(function () { placeQueued = false; placeFabBar(); });
+  }
+  setInterval(schedulePlace, 2000);
+  window.addEventListener('resize', schedulePlace);
 
   // ---- Layout mode (masonry <-> aligned rows) -------------------------------
   function updateLayoutBtn() {
@@ -1348,9 +1356,10 @@ const chrome = (() => {
       panel.style.right = sp.right + 'px';
       panel.style.bottom = sp.bottom + 'px';
     };
-    setInterval(placePanel, 250);
+    setInterval(() => { if (!document.hidden) placePanel(); }, 2000);
     window.addEventListener('resize', placePanel);
-    const openPanel = () => chrome.storage.local.get(DEF, (res) => { fill(res); panel.style.display = 'block'; placePanel(); });
+    // Show at once; the saved values fill in when storage answers.
+    const openPanel = () => { panel.style.display = 'block'; placePanel(); chrome.storage.local.get(DEF, fill); };
     fab.addEventListener('click', () => { if (panel.style.display === 'none') openPanel(); else panel.style.display = 'none'; });
     close.addEventListener('click', () => { panel.style.display = 'none'; });
     // Click outside closes the panel (and is swallowed so it does not open a post).

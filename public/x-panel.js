@@ -118,9 +118,10 @@
       panel.style.right = sp.right + 'px';
       panel.style.bottom = sp.bottom + 'px';
     };
-    setInterval(placePanel, 250);
+    setInterval(() => { if (!document.hidden) placePanel(); }, 2000);
     window.addEventListener('resize', placePanel);
-    const openPanel = () => chrome.storage.local.get(DEF, (res) => { fill(res); panel.style.display = 'block'; placePanel(); });
+    // Show at once; the saved values fill in when storage answers.
+    const openPanel = () => { panel.style.display = 'block'; placePanel(); chrome.storage.local.get(DEF, fill); };
     fab.addEventListener('click', () => { if (panel.style.display === 'none') openPanel(); else panel.style.display = 'none'; });
     close.addEventListener('click', () => { panel.style.display = 'none'; });
     // Click outside closes the panel (and is swallowed so it does not open a post).

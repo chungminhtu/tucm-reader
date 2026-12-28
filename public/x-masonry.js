@@ -583,8 +583,8 @@
     var hold = ['fc-fabbar', 'xab-panel'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
     hold.forEach(function (e) { e.style.pointerEvents = 'none'; });
     try {
-      for (var y = vh - 4; y > vh * 0.45; y -= 14) {
-        for (var x = vw - 4; x > vw - Math.min(vw, 520); x -= 14) {
+      for (var y = vh - 4; y > vh * 0.45; y -= 28) {
+        for (var x = vw - 4; x > vw - Math.min(vw, 520); x -= 28) {
           var n = document.elementFromPoint(x, y);
           if (!n || ours(n)) continue;
           for (; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentElement) {
@@ -637,8 +637,16 @@
     bar.style.right = sp.right + 'px';
     bar.style.bottom = 'calc(' + sp.bottom + 'px + env(safe-area-inset-bottom, 0px))';
   }
-  setInterval(placeFabBar, 250);
-  window.addEventListener('resize', placeFabBar);
+  // One scan per frame at most, none while the tab is hidden; X's floating buttons come and go
+  // without an event we can see, so a slow sweep (2 s) stays; none while the post dialog is open.
+  var placeQueued = false;
+  function schedulePlace() {
+    if (placeQueued || document.hidden || document.querySelector('#fc-dialog[open]')) return;
+    placeQueued = true;
+    requestAnimationFrame(function () { placeQueued = false; placeFabBar(); });
+  }
+  setInterval(schedulePlace, 2000);
+  window.addEventListener('resize', schedulePlace);
 
   // ---- Layout mode (masonry <-> aligned rows) -------------------------------
   function updateLayoutBtn() {
