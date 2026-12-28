@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1228.1006
+// @version      2026.1228.1010
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -1262,8 +1262,8 @@ const chrome = (() => {
     window.addEventListener('resize', markBucket);
     window.addEventListener('xab-font-status', showStatus);
     // Position and stacking are plain CSS (x.css #xab-panel): no measuring, no timers.
-    // Shown from the values already in memory (st / controls); storage changes refill below.
-    const openPanel = () => { panel.style.display = 'block'; };
+    // Shown at once from the controls already filled; saved values refill after (async, off the click).
+    const openPanel = () => { panel.style.display = 'block'; chrome.storage.local.get(DEF, fill); };
     fab.addEventListener('click', () => { if (panel.style.display === 'none') openPanel(); else panel.style.display = 'none'; });
     close.addEventListener('click', () => { panel.style.display = 'none'; });
     // Click outside closes the panel (and is swallowed so it does not open a post).
@@ -1303,7 +1303,6 @@ const chrome = (() => {
       showStatus();
     }
     fill(s);
-    if (chrome.storage.onChanged) chrome.storage.onChanged.addListener((c, area) => { if (area === 'local') { const v = {}; for (const k in c) if (k in DEF) v[k] = c[k].newValue; if (Object.keys(v).length) fill(Object.assign({}, st, v)); } });
   }
   function start() { chrome.storage.local.get(DEF, build); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
