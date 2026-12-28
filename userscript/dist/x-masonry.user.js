@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1227.1815
+// @version      2026.1228.0806
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -1287,6 +1287,19 @@ const chrome = (() => {
     const openPanel = () => chrome.storage.local.get(DEF, (res) => { fill(res); panel.style.display = 'block'; });
     fab.addEventListener('click', () => { if (panel.style.display === 'none') openPanel(); else panel.style.display = 'none'; });
     close.addEventListener('click', () => { panel.style.display = 'none'; });
+    // Click outside closes the panel (and is swallowed so it does not open a post).
+    // downInside: a slider drag released outside fires click outside; ignore it.
+    let downInside = false;
+    window.addEventListener('pointerdown', (e) => { downInside = panel.contains(e.target); }, true);
+    window.addEventListener('click', (e) => {
+      const inside = downInside || panel.contains(e.target) || fab.contains(e.target);
+      downInside = false;
+      if (panel.style.display === 'none' || inside) return;
+      panel.style.display = 'none';
+      e.preventDefault(); e.stopImmediatePropagation();
+    }, true);
+    // A click inside the same-origin post dialog iframe never reaches this window.
+    window.addEventListener('blur', () => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') panel.style.display = 'none'; });
     panel.append(row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), row(T.ls, ls, lsV), row(T.dw, dw, dwV), ...colRows.map((r) => r.row), close);
     let bar = document.getElementById('fc-fabbar');
     if (!bar) { bar = el('div', { id: 'fc-fabbar' }); document.body.appendChild(bar); }

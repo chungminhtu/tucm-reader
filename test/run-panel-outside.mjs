@@ -1,0 +1,32 @@
+// Aa panel closes on a click outside; stays open for clicks/drags inside and the menu command.
+import path from 'node:path';
+import { launch, open, root } from './grid-harness.mjs';
+
+const out = path.join(root, 'artifacts/videos');
+const checks = {};
+const browser = await launch();
+const { page, close } = await open(browser, out, { viewport: { width: 1440, height: 900 } }, "window.GM_registerMenuCommand = (n, fn) => { window.__gmFn = fn; };");
+await page.waitForSelector('#xab-fab');
+const shown = () => page.evaluate(() => getComputedStyle(document.getElementById('xab-panel')).display !== 'none');
+const openIt = async () => { if (!(await shown())) { await page.click('#xab-fab'); await page.waitForTimeout(300); } };
+await openIt();
+await page.click('#xab-font', { force: true }).catch(() => {}); await page.waitForTimeout(200);
+checks.insideStaysOpen = await shown();
+const sb = await page.locator('#xab-size').boundingBox();
+await page.mouse.move(sb.x + 5, sb.y + sb.height / 2); await page.mouse.down(); await page.mouse.move(5, 5); await page.mouse.up(); await page.waitForTimeout(300);
+checks.dragReleaseOutsideStaysOpen = await shown();
+await page.mouse.click(5, 5); await page.waitForTimeout(300);
+checks.outsideCloses = !(await shown());
+await page.mouse.click(5, 5); await page.waitForTimeout(300);
+checks.closedClickNoReopen = !(await shown());
+await page.click('#xab-fab'); await page.waitForTimeout(300);
+await page.click('#xab-fab'); await page.waitForTimeout(600);
+checks.fabToggleCloses = !(await shown());
+await page.evaluate(() => window.__gmFn()); await page.waitForTimeout(600);
+checks.menuCommandOpensAndStays = await shown();
+await page.mouse.click(5, 5); await page.waitForTimeout(300);
+checks.outsideClosesAgain = !(await shown());
+await close(); await browser.close();
+console.log(checks);
+const pass = Object.values(checks).every(Boolean);
+console.log(pass ? 'PASS' : 'FAIL'); process.exit(pass ? 0 : 1);
