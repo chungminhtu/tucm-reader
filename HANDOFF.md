@@ -48,6 +48,7 @@ next person can reproduce results instead of guessing.
   ~0ms style and 1-5ms render, and hiding the posts gives 15ms: it is painting. Tried
   without a clear gain: hiding far cards, will-change, contain, no radius/blur/video.
 - Seen once, not explained: scrollY went 4287 -> 10614 by itself (0 of 8 later live runs).
+- Our button column and Aa panel stay off X's own floating buttons (v1.2.77, owner: they blocked Grok/Chat). `xObstacles()` in `x-masonry.js` samples the bottom-right with `elementFromPoint`, climbs to the nearest fixed/sticky ancestor; `clearSpot()` picks the nearest free spot (above, else left). The Aa panel uses `window.__fcClear`. Tested by `test/run-fab-clear.mjs` (48 cases; the old "bottom >= 60" asserts in run-masonry-mobile/devices became >= 4 because the fixed 76px padding is gone; X boxes are INJECTED with sizes read off the owner's screenshot, not measured on real x.com; fixture file unchanged). Placement pass ~2.3 ms on the fixture; real x.com cost not measured.
 - Limits: a post much taller than ~2500px can be unmounted by X while its end is still
   visible. The logged-out site serves a new client without `cellInnerDiv`; if X moves an
   account to it, the grid has nothing to work on.

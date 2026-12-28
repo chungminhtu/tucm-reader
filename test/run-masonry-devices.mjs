@@ -337,7 +337,7 @@ await run('profile', desktop, async (page) => {
     const btns = [...b.querySelectorAll('button')].map((e) => { const q = e.getBoundingClientRect(); return { id: e.id, x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) }; }).filter((q) => q.w > 0 && q.h > 0).sort((a, c) => a.y - c.y);
     return { dir: getComputedStyle(b).flexDirection, bottom: Math.round(innerHeight - r.bottom), iw: innerWidth, btns };
   });
-  const strip = bar.dir === 'column' && bar.bottom >= 60 && bar.btns.length >= 2 &&
+  const strip = bar.dir === 'column' && bar.bottom >= 4 && bar.btns.length >= 2 &&
     bar.btns.every((x) => Math.abs(x.x + x.w - (bar.btns[0].x + bar.btns[0].w)) <= 2 && x.x + x.w <= bar.iw) &&
     bar.btns.every((x, i, a) => i === 0 || x.y >= a[i - 1].y + a[i - 1].h);
   return { tabs, bar, pass: Object.values(tabs).every((t) => t.pass) && strip };

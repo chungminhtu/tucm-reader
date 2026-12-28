@@ -44,7 +44,7 @@
     const st = Object.assign({}, s);
     const fab = el('button', { id: 'xab-fab', textContent: 'Aa', title: T.title, type: 'button' });
     const panel = el('div', { id: 'xab-panel' });
-    panel.style.cssText = 'position:fixed;right:12px;bottom:106px;z-index:2147483000;width:min(250px,calc(100vw - 12px));max-height:calc(100vh - 120px);overflow-y:auto;box-sizing:border-box;padding:8px;border-radius:12px;background:#16181c;border:1px solid #2f3336;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none';
+    panel.style.cssText = 'position:fixed;right:64px;bottom:8px;z-index:2147483000;width:min(250px,calc(100vw - 12px));max-height:calc(100vh - 16px);overflow-y:auto;box-sizing:border-box;padding:8px;border-radius:12px;background:#16181c;border:1px solid #2f3336;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none';
     const fieldCss = 'padding:6px;border-radius:6px;background:#000;color:#fff;border:1px solid #536471;font-size:14px';
     const sel = el('select', { id: 'xab-font' }); sel.style.cssText = fieldCss;
     sel.appendChild(el('option', { value: '', textContent: T.sys }));
@@ -100,7 +100,27 @@
     dw.addEventListener('input', () => save('xDialogWidth', +dw.value, dwV, ' ' + dw.value + 'px'));
     window.addEventListener('resize', markBucket);
     window.addEventListener('xab-font-status', showStatus);
-    const openPanel = () => chrome.storage.local.get(DEF, (res) => { fill(res); panel.style.display = 'block'; });
+    // Sit left of the button column and off X's own floating buttons (window.__fcClear from x-masonry.js).
+    const placePanel = () => {
+      if (panel.style.display === 'none') return;
+      const b = document.getElementById('fc-fabbar'), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const right0 = b ? vw - b.getBoundingClientRect().left + 8 : 64;
+      panel.style.maxHeight = (vh - 16) + 'px';
+      const w = panel.offsetWidth, full = panel.offsetHeight, clear = window.__fcClear;
+      let sp = { right: right0, bottom: 8 };
+      if (typeof clear === 'function') {
+        // No free spot for the full height (e.g. a short window with BottomBar): shrink, the panel scrolls.
+        for (let h = full; h >= Math.min(full, 160); h -= 40) {
+          const t = clear(w, h, right0, 8);
+          if (t.ok) { sp = t; panel.style.maxHeight = h + 'px'; break; }
+        }
+      }
+      panel.style.right = sp.right + 'px';
+      panel.style.bottom = sp.bottom + 'px';
+    };
+    setInterval(placePanel, 250);
+    window.addEventListener('resize', placePanel);
+    const openPanel = () => chrome.storage.local.get(DEF, (res) => { fill(res); panel.style.display = 'block'; placePanel(); });
     fab.addEventListener('click', () => { if (panel.style.display === 'none') openPanel(); else panel.style.display = 'none'; });
     close.addEventListener('click', () => { panel.style.display = 'none'; });
     // Click outside closes the panel (and is swallowed so it does not open a post).

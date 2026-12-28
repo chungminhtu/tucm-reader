@@ -165,12 +165,12 @@ html.fc-home [data-fc-hdr] {
 /* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and
    the userscript text panel (#xab-fab) are icon-only soft-corner squares with one
    style, in one VERTICAL strip on the right side of every window, with padding to
-   the bottom so it never covers X's bottom nav, floating chat button or a card's
-   time / "..." menu. Not gated by html.fc-home: #xab-fab shows on every page. */
+   the bottom; placeFabBar() in x-masonry.js lifts or moves it clear of X's own floating
+   buttons (found by geometry), so it never covers them. Not gated by html.fc-home: #xab-fab shows on every page. */
 #fc-fabbar {
   position: fixed;
   right: 8px;
-  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   z-index: 2147483000;
   display: flex;
   flex-direction: column;

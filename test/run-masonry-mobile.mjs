@@ -67,7 +67,7 @@ const checks = {
   bookerly: /^"?Bookerly"?, "?Literata/.test(res.bookerly.stack) && res.bookerly.loaded && /Literata/.test(res.bookerly.status),
   quotes: res.quotes.condensed === 'column' && res.quotes.article === 'column' && res.quotes.tW >= 120 && res.quotes.quoteBg === 'rgba(128, 128, 128, 0.12)' && res.quotes.quotePad === '6px',
   navToggleAbsent: res.navToggle === 'none' || res.navToggle === 'absent',
-  fabbarStrip: res.fabbar.dir === 'column' && res.fabbar.bottom >= 60 && res.fabbar.liftedBottom >= 60 && res.fabbar.btns.length >= 2 &&
+  fabbarStrip: res.fabbar.dir === 'column' && res.fabbar.bottom >= 4 && res.fabbar.liftedBottom >= 56 && res.fabbar.btns.length >= 2 &&
     res.fabbar.btns.every((b) => Math.abs(b.x + b.w - (res.fabbar.btns[0].x + res.fabbar.btns[0].w)) <= 2) &&
     res.fabbar.btns.every((b, i, a) => i === 0 || b.y >= a[i - 1].y + a[i - 1].h),
   noErrors: errors.length === 0,

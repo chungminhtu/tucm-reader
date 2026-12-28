@@ -571,28 +571,74 @@
     if (top && dy > 0 && dy > Math.abs(dx)) e.stopPropagation();
   }, { capture: true, passive: true });
 
-  // The buttons are always a vertical strip on the right side (x.css), lifted
-  // clear of X's bottom nav (BottomBar) and its floating buttons so they never
-  // cover X's own controls; 76px padding stays under the strip.
+  // The buttons are a vertical strip on the right side (x.css). X's own floating
+  // controls (Grok, Chat, an open Chat box, BottomBar) are found by GEOMETRY, not by
+  // test id: sample the bottom-right with elementFromPoint, climb to the nearest
+  // position:fixed/sticky ancestor, and keep our strip and the Aa panel off those boxes
+  // (up if it fits, else to their left). Nothing of X is touched or moved.
+  var OBS_GAP = 6;
+  function ours(e) { return e.closest && e.closest('#fc-fabbar,#xab-panel,[id^="fc-"],[id^="xab-"]'); }
+  function xObstacles() {
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight, found = [], seen = [];
+    var hold = ['fc-fabbar', 'xab-panel'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    hold.forEach(function (e) { e.style.pointerEvents = 'none'; });
+    try {
+      for (var y = vh - 4; y > vh * 0.45; y -= 14) {
+        for (var x = vw - 4; x > vw - Math.min(vw, 520); x -= 14) {
+          var n = document.elementFromPoint(x, y);
+          if (!n || ours(n)) continue;
+          for (; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+            var pos = getComputedStyle(n).position;
+            if (pos === 'fixed' || pos === 'sticky') break;
+          }
+          if (!n || n === document.body || n === document.documentElement || seen.indexOf(n) >= 0) continue;
+          seen.push(n);
+          var r = n.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1 || r.width > vw * 0.6 && r.height > vh * 0.6) continue;
+          var op = 1;
+          for (var m = n; m && m.nodeType === 1; m = m.parentElement) op *= parseFloat(getComputedStyle(m).opacity) || 0;
+          if (op > 0.6) found.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+        }
+      }
+    } finally { hold.forEach(function (e) { e.style.pointerEvents = ''; }); }
+    return found;
+  }
+  // Where a w x h box wants to sit (right/bottom offsets from the viewport edge, in CSS px):
+  // try the wanted spot, then spots just above or just left of X's boxes, and take the
+  // valid one (inside the viewport, off every box) that moves least (a move left costs double).
+  // Returns {right, bottom, ok}; ok=false when nothing fits (the wanted spot is returned).
+  function clearSpot(w, h, right, base) {
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight, obs = xObstacles();
+    var rs = [right], bs = [base];
+    obs.forEach(function (o) {
+      var r = vw - o.left + OBS_GAP, b = vh - o.top + OBS_GAP;
+      if (r > right) rs.push(r);
+      if (b > base) bs.push(b);
+    });
+    var best = null;
+    rs.forEach(function (r) {
+      bs.forEach(function (b) {
+        if (r < 4 || b < 4 || r + w > vw - 4 || b + h > vh - 4) return;
+        var l = vw - r - w, rr = vw - r, t = vh - b - h, bb = vh - b;
+        for (var i = 0; i < obs.length; i++) { var o = obs[i]; if (o.left < rr && o.right > l && o.top < bb && o.bottom > t) return; }
+        var cost = (b - base) + 2 * (r - right);
+        if (!best || cost < best.cost) best = { right: r, bottom: b, cost: cost };
+      });
+    });
+    return best ? { right: best.right, bottom: best.bottom, ok: true } : { right: right, bottom: base, ok: false };
+  }
+  window.__fcClear = clearSpot;
   function placeFabBar() {
     var bar = document.getElementById('fc-fabbar');
-    if (!bar) return;
-    var lift = 0;
-    var bb = document.querySelector('[data-testid="BottomBar"]');
-    if (bb) {
-      var r = bb.getBoundingClientRect();
-      if (r.height > 0 && r.top < window.innerHeight - 4) {
-        // X fades the bar out while you scroll down (opacity, still in the DOM and
-        // still hit-testable), so measure the real opacity up the tree.
-        var op = 1;
-        for (var n = bb; n && n.nodeType === 1; n = n.parentElement) op *= parseFloat(getComputedStyle(n).opacity) || 0;
-        var hit = document.elementFromPoint(r.left + 12, Math.min(window.innerHeight - 2, r.top + r.height / 2));
-        if (op > 0.6 && hit && bb.contains(hit)) lift = Math.max(0, window.innerHeight - r.top);
-      }
-    }
-    bar.style.bottom = 'calc(' + Math.max(76, lift + 8) + 'px + env(safe-area-inset-bottom, 0px))';
+    if (!bar || !bar.firstChild) return;
+    var h = bar.offsetHeight, w = bar.offsetWidth;
+    if (!h) return;
+    var sp = clearSpot(w, h, 8, 8);
+    bar.style.right = sp.right + 'px';
+    bar.style.bottom = 'calc(' + sp.bottom + 'px + env(safe-area-inset-bottom, 0px))';
   }
   setInterval(placeFabBar, 250);
+  window.addEventListener('resize', placeFabBar);
 
   // ---- Layout mode (masonry <-> aligned rows) -------------------------------
   function updateLayoutBtn() {
