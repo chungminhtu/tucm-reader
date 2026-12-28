@@ -165,19 +165,43 @@ html.fc-home [data-fc-hdr] {
 /* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and
    the userscript text panel (#xab-fab) are icon-only soft-corner squares with one
    style, in one VERTICAL strip on the right side of every window, with padding to
-   the bottom; placeFabBar() in x-masonry.js lifts or moves it clear of X's own floating
-   buttons (found by geometry), so it never covers them. Not gated by html.fc-home: #xab-fab shows on every page. */
+   the bottom. Pure CSS, no measuring: it sits ABOVE X's Grok + Chat cluster (top edge
+   113 px from the bottom, 46 px circles at right 17 px; read off the owner's 1600x943 screenshot,
+   assumed 1 screenshot px = 1 CSS px) with a gap; phones (BottomBar, 53 px) lift by 53 px; low
+   windows move the strip left of that cluster. z-index 1 and first in <body>: below X's own
+   buttons, Chat box and menus (assumed to be stacked higher, not checked on real x.com), so
+   X's buttons always stay on top and clickable. Not gated by html.fc-home: #xab-fab shows on every page. */
 #fc-fabbar {
   position: fixed;
   right: 8px;
-  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  z-index: 2147483000;
+  bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
 }
 #fc-fabbar:empty { display: none; }
+@media (max-width: 500px) { #fc-fabbar { bottom: calc(177px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-height: 440px) { #fc-fabbar { right: 72px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 500px) and (max-height: 440px) { #fc-fabbar { bottom: calc(61px + env(safe-area-inset-bottom, 0px)); } }
+#xab-panel {
+  position: fixed;
+  right: 70px;
+  bottom: 8px;
+  z-index: 1;
+  width: min(250px, calc(100vw - 12px));
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 12px;
+  background: #16181c;
+  border: 1px solid #2f3336;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .5);
+}
+@media (max-width: 500px) { #xab-panel { bottom: 61px; max-height: calc(100vh - 69px); } }
+@media (max-height: 440px) { #xab-panel { right: 124px; } }
 #fc-reload { order: 0; }
 #fc-layout { order: 1; }
 #fc-gridtoggle { order: 2; }

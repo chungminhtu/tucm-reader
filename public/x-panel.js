@@ -44,7 +44,7 @@
     const st = Object.assign({}, s);
     const fab = el('button', { id: 'xab-fab', textContent: 'Aa', title: T.title, type: 'button' });
     const panel = el('div', { id: 'xab-panel' });
-    panel.style.cssText = 'position:fixed;right:64px;bottom:8px;z-index:2147483000;width:min(250px,calc(100vw - 12px));max-height:calc(100vh - 16px);overflow-y:auto;box-sizing:border-box;padding:8px;border-radius:12px;background:#16181c;border:1px solid #2f3336;box-shadow:0 4px 20px rgba(0,0,0,.5);display:none';
+    panel.style.display = 'none';
     const fieldCss = 'padding:6px;border-radius:6px;background:#000;color:#fff;border:1px solid #536471;font-size:14px';
     const sel = el('select', { id: 'xab-font' }); sel.style.cssText = fieldCss;
     sel.appendChild(el('option', { value: '', textContent: T.sys }));
@@ -100,28 +100,9 @@
     dw.addEventListener('input', () => save('xDialogWidth', +dw.value, dwV, ' ' + dw.value + 'px'));
     window.addEventListener('resize', markBucket);
     window.addEventListener('xab-font-status', showStatus);
-    // Sit left of the button column and off X's own floating buttons (window.__fcClear from x-masonry.js).
-    const placePanel = () => {
-      if (panel.style.display === 'none') return;
-      const b = document.getElementById('fc-fabbar'), vw = document.documentElement.clientWidth, vh = window.innerHeight;
-      const right0 = b ? vw - b.getBoundingClientRect().left + 8 : 64;
-      panel.style.maxHeight = (vh - 16) + 'px';
-      const w = panel.offsetWidth, full = panel.offsetHeight, clear = window.__fcClear;
-      let sp = { right: right0, bottom: 8 };
-      if (typeof clear === 'function') {
-        // No free spot for the full height (e.g. a short window with BottomBar): shrink, the panel scrolls.
-        for (let h = full; h >= Math.min(full, 160); h -= 40) {
-          const t = clear(w, h, right0, 8);
-          if (t.ok) { sp = t; panel.style.maxHeight = h + 'px'; break; }
-        }
-      }
-      panel.style.right = sp.right + 'px';
-      panel.style.bottom = sp.bottom + 'px';
-    };
-    setInterval(() => { if (!document.hidden) placePanel(); }, 500);
-    window.addEventListener('resize', placePanel);
-    // Show at once; the saved values fill in when storage answers.
-    const openPanel = () => { panel.style.display = 'block'; placePanel(); chrome.storage.local.get(DEF, fill); };
+    // Position and stacking are plain CSS (x.css #xab-panel): no measuring, no timers.
+    // Shown from the values already in memory (st / controls); storage changes refill below.
+    const openPanel = () => { panel.style.display = 'block'; };
     fab.addEventListener('click', () => { if (panel.style.display === 'none') openPanel(); else panel.style.display = 'none'; });
     close.addEventListener('click', () => { panel.style.display = 'none'; });
     // Click outside closes the panel (and is swallowed so it does not open a post).
@@ -139,10 +120,10 @@
     window.addEventListener('blur', () => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') panel.style.display = 'none'; });
     panel.append(row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), row(T.ls, ls, lsV), row(T.dw, dw, dwV), ...colRows.map((r) => r.row), close);
     let bar = document.getElementById('fc-fabbar');
-    if (!bar) { bar = el('div', { id: 'fc-fabbar' }); document.body.appendChild(bar); }
+    if (!bar) { bar = el('div', { id: 'fc-fabbar' }); document.body.insertBefore(bar, document.body.firstChild); }
     fab.setAttribute('aria-label', T.title);
     bar.appendChild(fab);
-    document.body.appendChild(panel);
+    document.body.insertBefore(panel, document.body.firstChild);
     if (typeof GM_registerMenuCommand === 'function') {
       try { GM_registerMenuCommand(T.title, openPanel); } catch (_) {}
     }
@@ -161,6 +142,7 @@
       showStatus();
     }
     fill(s);
+    if (chrome.storage.onChanged) chrome.storage.onChanged.addListener((c, area) => { if (area === 'local') { const v = {}; for (const k in c) if (k in DEF) v[k] = c[k].newValue; if (Object.keys(v).length) fill(Object.assign({}, st, v)); } });
   }
   function start() { chrome.storage.local.get(DEF, build); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
