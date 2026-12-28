@@ -22,6 +22,7 @@
 
   var queue = [];
   var queued = new Set();
+  var changed = new Set();
   var rafPending = false;
   var styleInjected = false;
 
@@ -45,12 +46,9 @@
   }
 
   function directText(el) {
-    var parts = [];
-    var nodes = el.childNodes;
-    for (var i = 0; i < nodes.length; i++) {
-      if (nodes[i].nodeType === 3) parts.push(nodes[i].nodeValue || '');
-    }
-    return normalize(parts.join(''));
+    var text = '';
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) text += n.nodeValue;
+    return text && normalize(text);
   }
 
   function isLabelText(t) {
@@ -102,10 +100,13 @@
     }
   }
 
+  // The text first: it rules out nearly every element, and shouldSkip climbs the page four times.
+  function isLabel(el) { return isLabelText(directText(el)) && !shouldSkip(el); }
+
   function scanElement(el) {
     if (!el || el.nodeType !== 1) return;
     if (el.hasAttribute && el.hasAttribute('data-xab-hidden')) return;
-    if (!shouldSkip(el) && isLabelText(directText(el))) {
+    if (isLabel(el)) {
       ensureStyle();
       hideContainer(el, 'label');
       return;
@@ -144,12 +145,24 @@
     }
   }
 
+  // Something was added to or removed from this element. What was added is queued by itself, so
+  // never walk the element again: for the list that would be every post, at each new post.
+  function checkChanged(el) {
+    if (el.nodeType !== 1 || el.closest('[data-xab-hidden]')) return;
+    if (isLabel(el)) { ensureStyle(); hideContainer(el, 'label'); return; }
+    var cell = el.closest('[data-testid="cellInnerDiv"]');
+    if (cell) checkNoTime(cell);
+  }
+
   function flush() {
     rafPending = false;
+    var targets = changed;
+    changed = new Set();
     var batch = queue;
     queue = [];
     queued.clear();
     for (var i = 0; i < batch.length; i++) processNode(batch[i]);
+    targets.forEach(checkChanged);
   }
 
   function enqueue(node) {
@@ -157,10 +170,13 @@
     if (queued.has(node)) return;
     queued.add(node);
     queue.push(node);
-    if (!rafPending) {
-      rafPending = true;
-      requestAnimationFrame(flush);
-    }
+    schedule();
+  }
+
+  function schedule() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(flush);
   }
 
   function sweep() {
@@ -186,7 +202,8 @@
       if (m.type === 'childList') {
         var added = m.addedNodes;
         for (var j = 0; j < added.length; j++) enqueue(added[j]);
-        if (m.target) enqueue(m.target);
+        changed.add(m.target);
+        schedule();
       }
     }
   }
