@@ -12,6 +12,7 @@ const result = {}, videos = {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function run(name, fn, o = {}) {
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return; // ONLY=quiet,back
   const lag = { boot: BOOT, api: API, doc: DOC, ...o.lag };
   const t = await open(browser, out, { viewport: o.viewport || { width: 1440, height: 900 } }, `window.__lag = ${JSON.stringify(lag)}; ${o.init || ''}`, async (r, answer) => {
     if (!r.request().frame().parentFrame()) return answer();
@@ -81,6 +82,17 @@ await run('quickSwitch', async (page) => {
 await run('slowNetwork', async (page) => { await click(page, '1001'); const r = await m(page, 20000); return { r, pass: good(r, 14000) }; }, { lag: { doc: 3000, boot: 3000, api: 5000 } });
 // X's router ignores us: the frame loads the post's page itself, the next time at once.
 await run('noRouter', async (page) => { await page.waitForTimeout(WARM); await click(page, '1002'); const r = await m(page, 8000); await shut(page); await click(page, '1001'); const next = await m(page, 8000); return { r, next, pass: good(r, 5000) && good(next, DOC + BOOT + API + 300) }; }, { init: 'if (window.top !== window) window.__noRouter = 1;' });
+// X's router keeps the thread busy for 300ms (SIMULATED): the dialog is on screen before that. 1.2.82 fails.
+await run('busyRouter', async (page) => { await page.waitForTimeout(WARM); await click(page, '1002'); const r = await m(page); return { r, pass: good(r) }; }, { lag: { block: 300 } });
+// The page behind is not inert: the dark layer takes the clicks there, and Tab never reaches a control of the page (BODY = past the last one).
+await run('covered', async (page) => {
+  await page.waitForTimeout(WARM); await click(page, '1002'); await m(page);
+  const r = { top: await page.evaluate(() => [[20, 450], [1420, 20], [20, 880]].map(([x, y]) => document.elementFromPoint(x, y).id).join()), focus: [] };
+  for (let i = 0; i < 12; i++) { await page.keyboard.press(i < 6 ? 'Tab' : 'Shift+Tab'); r.focus.push(await page.evaluate(() => document.activeElement.id || document.activeElement.tagName)); }
+  await page.mouse.click(20, 450); await page.waitForTimeout(150);
+  r.closed = !(await opened(page)); r.free = await page.evaluate(() => document.elementFromPoint(20, 450).id !== 'fc-dialog-back');
+  return { ...r, pass: r.top === 'fc-dialog-back,fc-dialog-back,fc-dialog-back' && r.focus.every((f) => /^(fc-dialog-(frame|close)|BODY)$/.test(f)) && r.closed && r.free };
+});
 // X refuses every frame (userscript, logged in): never a blank dialog.
 const inPage = (page) => page.evaluate(() => ({ path: location.pathname, post: !!document.getElementById('thread'), dialog: !!document.querySelector('#fc-dialog[open]'), m: window.__m }));
 await run('deniedEarly', async (page) => { await click(page, '1001'); await page.waitForTimeout(2500); const s = await inPage(page); return { ...s, pass: s.path === '/u/status/1001' && s.post && !s.dialog && !s.m.blank }; }, { deny: true });

@@ -474,6 +474,7 @@
   // Mount, follow or leave X's list. Cheap when nothing changed.
   function sync() {
     var on = !inDialog && !gridOff && isHome(), root = document.documentElement;
+    if (!root) return; // the dialog's frame was sent to a post before its page began: start() syncs
     // A post or article page: x.css hides both side bars, X's own page stays as it is.
     root.classList.toggle('fc-read', inDialog || /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
     root.classList.toggle('fc-framed', inDialog);

@@ -33,7 +33,7 @@
   var MIN_WIDTH = 700; // below this X's own full page is already the best view
   var POST = /^\/\w+\/(status|article)\/\d+\/?$/;
   var COLUMN = '[data-testid="primaryColumn"]', READ = '[data-testid="twitterArticleReadView"]';
-  var dlg = null, frame = null;     // kept while closed
+  var dlg = null, frame = null, back = null; // kept while closed; back: the dark layer over the page
   var want = '';                    // the post the frame shows or is on its way to
   var fresh = false;                // the frame loaded `want` as a page, not by X's router
   var old = new WeakSet();          // posts already drawn when `want` was asked for
@@ -162,7 +162,8 @@
   }
   function build(url) {
     var d = dlg = document.createElement('dialog');
-    d.id = 'fc-dialog';
+    d.id = 'fc-dialog'; d.setAttribute('aria-modal', 'true');
+    back = document.createElement('div'); back.id = 'fc-dialog-back';
     d.inert = true; // closed: nothing in it takes the focus
     var x = document.createElement('button');
     x.type = 'button'; x.id = 'fc-dialog-close'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Close');
@@ -177,13 +178,13 @@
     d.addEventListener('close', function () { if (dlg === d && !d.open) closed(); });
     dress();
     aim(url, true); retried = false;
-    document.body.append(d);
+    document.body.append(d, back);
   }
   function dress() {
     dlg.style.setProperty('--fc-dialog-w', width + 'px');
     dlg.style.background = getComputedStyle(document.body).backgroundColor;
   }
-  function drop() { var d = dlg; dlg = frame = null; turn++; if (d) d.remove(); }
+  function drop() { var d = dlg, b = back; dlg = frame = back = null; turn++; if (d) { d.remove(); b.remove(); } }
 
   // A second X page costs memory: not on a weak device, on saved data, or in a small window.
   function mayKeep() {
@@ -324,12 +325,20 @@
     return all.length > 0 && all.every(function (m) { return m.nodeName === 'VIDEO' || m.complete; });
   }
   function open(url, post) {
-    if (!dlg) build(url); else if (want !== url) (routes ? route : load)(url);
+    var move = dlg && want !== url;
+    if (move) aim(url, false); else if (!dlg) build(url);
+    var d = dlg;
     dress();
     dlg.inert = false;
     if (done) reveal(); else frame.after(preview(post, url));
-    dlg.showModal();
+    // Not showModal(): it makes the whole page inert, and Chrome then restyles every node of
+    // X's page at each open and close. x.css puts the dialog and `back` on top instead.
+    dlg.show();
     if (!done) wait();
+    // X's router draws the post in this same thread: only after the dialog is on screen.
+    if (move) requestAnimationFrame(function () {
+      setTimeout(function () { if (dlg === d && want === url) (routes ? route : load)(url); }, 0);
+    });
     // Browser Back closes the dialog instead of leaving the feed. One entry is
     // enough: it is used again while it is still the current one.
     var nav = window.navigation, key = nav && nav.currentEntry && nav.currentEntry.key;
@@ -364,6 +373,10 @@
   }
 
   onEsc(function () { return isOpen() && dlg; });
+  // The page behind is not inert: keep the focus in the dialog.
+  window.addEventListener('focusin', function (e) {
+    if (isOpen() && e.target.nodeType === 1 && !dlg.contains(e.target)) document.getElementById('fc-dialog-close').focus({ preventScroll: true });
+  }, true);
   window.addEventListener('click', function (e) {
     if (isOpen()) { // a click outside closes it, and does nothing else
       var r = dlg.getBoundingClientRect();

@@ -65,6 +65,7 @@
   // A post page. X draws a spinner, asks its server (window.__lag.api ms), then draws the post.
   var routes = 0;
   function postPage(page) {
+    if (lag.block) for (var until = performance.now() + lag.block; performance.now() < until;); // X's router busy in this thread
     var my = ++routes, api = lag.api || 0, path = location.pathname, id = path.split('/')[3], words = 'Tiếng Việt ẩn quảng cáo ở Hà Nội ơ ư ế ộ ữ '.split(' '), t = [];
     if (/\/(status|article)\//.test(path) && api) { page.innerHTML = '<div style="height:53px">Post</div><div role="progressbar" style="height:40px"></div>'; setTimeout(function () { if (my === routes) draw(); }, api); } else draw();
     function draw() {

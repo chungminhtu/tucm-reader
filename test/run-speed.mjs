@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { launch, open, root } from './grid-harness.mjs';
 
-const PAD = 200, N = 20;
+const PAD = +process.env.PAD || 200, N = 20; // PAD=1000: about 45,000 nodes
 const browser = await launch();
 const init = `window.__lag = { boot: 300, api: 100 };
 if (window.top === window) new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
