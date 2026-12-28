@@ -1,5 +1,5 @@
 // READ-ONLY live test on real x.com (phone viewport + touch) with the built extension (dist/).
-// Checks: reload button, button bar at the bottom, gray quoted posts, no pull-to-refresh
+// Checks: reload button, button row at the top that scrolls away, gray quoted posts, no pull-to-refresh
 // (a touch pull at the top must NOT fire X's HomeTimeline request), finger scroll still works,
 // and the same holds with the grid on. Never clicks X controls or posts.
 // Usage: npm run build && node test/live-mobile-ptr.mjs   (video: artifacts/videos-live/)
@@ -56,7 +56,7 @@ res.ui = await page.evaluate(() => {
   const quotes = [...document.querySelectorAll('article div[role="link"]')].filter((e) => e.querySelector('[data-testid="User-Name"]'));
   return {
     reload: !!document.getElementById('fc-reload'),
-    barGap: Math.round(innerHeight - r.bottom),
+    reachable: [...b.querySelectorAll('button')].filter((e) => e.offsetWidth).every((e) => { const q = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); }), // X's top bar may lie on the row
     bottomBarTop: bb ? Math.round(bb.getBoundingClientRect().top) : null,
     barOverBottomBar: bb ? r.bottom > bb.getBoundingClientRect().top + 1 : false,
     quoteBg: quotes.map((e) => getComputedStyle(e).backgroundColor),
@@ -67,7 +67,7 @@ await page.screenshot({ path: path.join(out, 'ptr-1-normal.png') });
 for (let i = 0; i < 3; i++) await drag(700, 200);
 res.afterDown = await page.evaluate(() => scrollY);
 await page.waitForTimeout(800);
-res.barGapAfterScrollDown = await page.evaluate(() => Math.round(innerHeight - document.getElementById('fc-fabbar').getBoundingClientRect().bottom));
+res.barBottomAfterScrollDown = await page.evaluate(() => Math.round(document.getElementById('fc-fabbar').getBoundingClientRect().bottom));
 await page.screenshot({ path: path.join(out, 'ptr-1b-scrolled.png') });
 // Quoted post: inject the real captured quote card into the feed and read its box colour.
 res.quote = await page.evaluate((html) => {
@@ -87,7 +87,6 @@ tl = 0;
 await drag(200, 700); await drag(200, 700);
 await page.waitForTimeout(5000);
 res.pullAtTopTimelineRequests = tl;
-res.barGapScrolled = await page.evaluate(() => Math.round(innerHeight - document.getElementById('fc-fabbar').getBoundingClientRect().bottom));
 
 // 2) Grid on: same page scroll, still no pull-to-refresh.
 await toggleGrid(true);
@@ -111,7 +110,7 @@ await ctx.close();
 console.log(JSON.stringify(res, null, 1));
 console.log('Video:', v && await v.path());
 const pass = res.ui.reload && !res.ui.barOverBottomBar && res.ui.rootOverscroll === 'none' &&
-  res.barGapAfterScrollDown <= 12 && res.quote.quotes.length > 0 &&
+  res.ui.reachable && res.barBottomAfterScrollDown <= 0 && res.quote.quotes.length > 0 &&
   res.quote.quotes.every((c) => c === 'rgba(128, 128, 128, 0.12)') && res.quote.mainBg !== 'rgba(128, 128, 128, 0.12)' &&
   res.afterDown > 500 && res.afterFingerUp < res.afterDown &&
   res.pullAtTopTimelineRequests === 0 && res.grid && res.grid.overscroll === 'none' && res.grid.reload !== 'none' &&

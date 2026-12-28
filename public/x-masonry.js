@@ -569,6 +569,8 @@
     // A post or article page: x.css hides both side bars, X's own page stays as it is.
     root.classList.toggle('fc-read', inDialog || /^\/\w+\/(status|article)\/\d+/.test(location.pathname));
     root.classList.toggle('fc-framed', inDialog);
+    // X's photo / video viewer: x.css hides our buttons.
+    root.classList.toggle('fc-media', /^\/\w+\/status\/\d+\/(photo|video|mediaviewer)\b/i.test(location.pathname));
     if (root.classList.contains('fc-read')) tagRead();
     if (on !== root.classList.contains('fc-home')) {
       // Set before X renders the list, so its first measurement is already right.
@@ -583,8 +585,8 @@
     if (cell) mount(cell.parentElement);
   }
 
-  // One shared bottom-right bar for the floating buttons (layout, grid on/off and
-  // the userscript Aa button). Flex row, so pills of any width line up.
+  // One shared bar for our buttons (layout, grid on/off and the userscript Aa button).
+  // x.css: a row at the top of the page on phones and touch, a floating strip elsewhere.
   function fabBar() {
     var bar = document.getElementById('fc-fabbar');
     if (!bar) {

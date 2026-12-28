@@ -41,19 +41,14 @@ res.quotes = await page.evaluate(async (html) => {
   return { condensed: getComputedStyle(m.parentElement).flexDirection, article: getComputedStyle(document.getElementById('qa-row')).flexDirection, tW: Math.round(t.width), quoteBg: getComputedStyle(document.getElementById('qa')).backgroundColor, quotePad: getComputedStyle(document.getElementById('qa')).paddingLeft };
 }, fs.readFileSync(path.join(root, 'test/fixtures/live-quote-compact-card.html'), 'utf8'));
 res.navToggle = await page.evaluate(() => { const b = document.getElementById('fc-navtoggle'); return b ? getComputedStyle(b).display : 'absent'; });
-// Phone buttons: one vertical strip on the right side, padding to the bottom, not
-// covering X's bottom nav/floating buttons.
+// Phone buttons: one row at the top of the page, above X, that scrolls away with it.
 res.fabbar = await page.evaluate(async () => {
-  const bar = document.getElementById('fc-fabbar'), b = bar.getBoundingClientRect();
-  const btns = [...bar.querySelectorAll('button')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((b) => b.w > 0 && b.h > 0).sort((a, b) => a.y - b.y);
-  const bb = document.createElement('div'); bb.dataset.testid = 'BottomBar';
-  bb.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:56px;background:#111';
-  document.body.appendChild(bb);
-  await new Promise((r) => setTimeout(r, 500));
-  const lifted = bar.getBoundingClientRect();
-  bb.remove();
-  await new Promise((r) => setTimeout(r, 500));
-  return { bottom: Math.round(innerHeight - b.bottom), liftedBottom: Math.round(innerHeight - lifted.bottom), dir: getComputedStyle(bar).flexDirection, btns };
+  const bar = document.getElementById('fc-fabbar');
+  scrollTo(0, 0); await new Promise((r) => setTimeout(r, 300));
+  const top = bar.getBoundingClientRect(), page = document.getElementById('react-root').getBoundingClientRect().top;
+  const btns = [...bar.querySelectorAll('button')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((b) => b.w > 0 && b.h > 0).sort((a, b) => a.x - b.x);
+  scrollTo(0, 600); await new Promise((r) => setTimeout(r, 300));
+  return { top: top.top, bottom: top.bottom, page, scrolledBottom: bar.getBoundingClientRect().bottom, btns };
 });
 res.errors = errors;
 const video = await close(); await browser.close();
@@ -67,9 +62,8 @@ const checks = {
   bookerly: /^"?Bookerly"?, "?Literata/.test(res.bookerly.stack) && res.bookerly.loaded && /Literata/.test(res.bookerly.status),
   quotes: res.quotes.condensed === 'column' && res.quotes.article === 'column' && res.quotes.tW >= 120 && res.quotes.quoteBg === 'rgba(128, 128, 128, 0.12)' && res.quotes.quotePad === '6px',
   navToggleAbsent: res.navToggle === 'none' || res.navToggle === 'absent',
-  fabbarStrip: res.fabbar.dir === 'column' && res.fabbar.bottom >= 4 && res.fabbar.liftedBottom >= 56 && res.fabbar.btns.length >= 2 &&
-    res.fabbar.btns.every((b) => Math.abs(b.x + b.w - (res.fabbar.btns[0].x + res.fabbar.btns[0].w)) <= 2) &&
-    res.fabbar.btns.every((b, i, a) => i === 0 || b.y >= a[i - 1].y + a[i - 1].h),
+  fabbarRow: res.fabbar.top === 0 && res.fabbar.page >= res.fabbar.bottom && res.fabbar.scrolledBottom <= 0 && res.fabbar.btns.length >= 2 &&
+    res.fabbar.btns.every((b, i, a) => b.y === a[0].y && b.x + b.w <= 412 && (i === 0 || b.x >= a[i - 1].x + a[i - 1].w)),
   noErrors: errors.length === 0,
 };
 console.log(checks); const pass = Object.values(checks).every(Boolean);

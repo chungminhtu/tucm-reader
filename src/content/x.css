@@ -169,10 +169,11 @@ html.fc-home [data-fc-hdr] {
 
 /* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and
    the userscript text panel (#xab-fab) are icon-only soft-corner squares with one
-   style, in one VERTICAL strip on the right side of every window, with padding to
+   style. Phones and touch screens: a row in the page itself, see below. Elsewhere: one
+   VERTICAL strip on the right side of the window, with padding to
    the bottom. Pure CSS, no measuring: it sits ABOVE X's Grok + Chat cluster (top edge
    113 px from the bottom, 46 px circles at right 17 px; read off the owner's 1600x943 screenshot,
-   assumed 1 screenshot px = 1 CSS px) with a gap; phones (BottomBar, 53 px) lift by 53 px; low
+   assumed 1 screenshot px = 1 CSS px) with a gap; low
    windows move the strip left of that cluster. z-index 1 and first in <body>: below X's own
    buttons, Chat box and menus (assumed to be stacked higher, not checked on real x.com), so
    X's buttons always stay on top and clickable. Not gated by html.fc-home: #xab-fab shows on every page. */
@@ -187,9 +188,25 @@ html.fc-home [data-fc-hdr] {
   gap: 6px;
 }
 #fc-fabbar:empty { display: none; }
-@media (max-width: 500px) { #fc-fabbar { bottom: calc(177px + env(safe-area-inset-bottom, 0px)); } }
 @media (max-height: 440px) { #fc-fabbar { right: 72px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }
-@media (max-width: 500px) and (max-height: 440px) { #fc-fabbar { bottom: calc(61px + env(safe-area-inset-bottom, 0px)); } }
+/* Phone, and touch screens of any width: posts fill the screen, so a floating button always
+   covers one. The buttons are a row at the top of the page: it pushes X down and scrolls away. */
+@media (max-width: 599px), (pointer: coarse) {
+  #fc-fabbar {
+    position: static;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 8px;
+  }
+}
+/* X's photo / video viewer is open. The row keeps its place, so the page behind does not move. */
+html.fc-media #fc-fabbar,
+html.fc-media #xab-panel {
+  visibility: hidden !important;
+}
 #xab-panel {
   position: fixed;
   right: 70px;

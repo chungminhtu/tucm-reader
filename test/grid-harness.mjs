@@ -87,7 +87,7 @@ function state() {
   const bar = document.getElementById('fc-fabbar').getBoundingClientRect();
   v.forEach((o) => o.c.querySelectorAll('button').forEach((b) => {
     const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (y < 1 || y > innerHeight - 1 || (x > bar.left - 4 && y > bar.top - 4)) return;
+    if (y < 1 || y > innerHeight - 1 || (x > bar.left - 4 && x < bar.right + 4 && y > bar.top - 4 && y < bar.bottom + 4)) return;
     document.elementFromPoint(x, y) === b ? hit++ : miss++;
   }));
   return { on: true, cols: n, lefts: new Set(v.map((o) => Math.round(o.r.left))).size, cards: v.length, overlaps, gap, hit, miss,
