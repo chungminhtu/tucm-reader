@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1228.0923
+// @version      2026.1228.0932
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -995,16 +995,10 @@ const chrome = (() => {
     bar.style.right = sp.right + 'px';
     bar.style.bottom = 'calc(' + sp.bottom + 'px + env(safe-area-inset-bottom, 0px))';
   }
-  // One scan per frame at most, none while the tab is hidden; X's floating buttons come and go
-  // without an event we can see, so a slow sweep (2 s) stays; none while the post dialog is open.
-  var placeQueued = false;
-  function schedulePlace() {
-    if (placeQueued || document.hidden || document.querySelector('#fc-dialog[open]')) return;
-    placeQueued = true;
-    requestAnimationFrame(function () { placeQueued = false; placeFabBar(); });
-  }
-  setInterval(schedulePlace, 2000);
-  window.addEventListener('resize', schedulePlace);
+  // X's floating buttons come and go without an event we can see, so a sweep stays.
+  // No rAF: it is throttled in background/recorded tabs and made the strip lag.
+  setInterval(function () { if (!document.hidden) placeFabBar(); }, 250);
+  window.addEventListener('resize', placeFabBar);
 
   // ---- Layout mode (masonry <-> aligned rows) -------------------------------
   function updateLayoutBtn() {
@@ -1356,7 +1350,7 @@ const chrome = (() => {
       panel.style.right = sp.right + 'px';
       panel.style.bottom = sp.bottom + 'px';
     };
-    setInterval(() => { if (!document.hidden) placePanel(); }, 2000);
+    setInterval(() => { if (!document.hidden) placePanel(); }, 500);
     window.addEventListener('resize', placePanel);
     // Show at once; the saved values fill in when storage answers.
     const openPanel = () => { panel.style.display = 'block'; placePanel(); chrome.storage.local.get(DEF, fill); };

@@ -637,16 +637,10 @@
     bar.style.right = sp.right + 'px';
     bar.style.bottom = 'calc(' + sp.bottom + 'px + env(safe-area-inset-bottom, 0px))';
   }
-  // One scan per frame at most, none while the tab is hidden; X's floating buttons come and go
-  // without an event we can see, so a slow sweep (2 s) stays; none while the post dialog is open.
-  var placeQueued = false;
-  function schedulePlace() {
-    if (placeQueued || document.hidden || document.querySelector('#fc-dialog[open]')) return;
-    placeQueued = true;
-    requestAnimationFrame(function () { placeQueued = false; placeFabBar(); });
-  }
-  setInterval(schedulePlace, 2000);
-  window.addEventListener('resize', schedulePlace);
+  // X's floating buttons come and go without an event we can see, so a sweep stays.
+  // No rAF: it is throttled in background/recorded tabs and made the strip lag.
+  setInterval(function () { if (!document.hidden) placeFabBar(); }, 250);
+  window.addEventListener('resize', placeFabBar);
 
   // ---- Layout mode (masonry <-> aligned rows) -------------------------------
   function updateLayoutBtn() {

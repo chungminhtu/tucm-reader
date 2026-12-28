@@ -118,7 +118,7 @@
       panel.style.right = sp.right + 'px';
       panel.style.bottom = sp.bottom + 'px';
     };
-    setInterval(() => { if (!document.hidden) placePanel(); }, 2000);
+    setInterval(() => { if (!document.hidden) placePanel(); }, 500);
     window.addEventListener('resize', placePanel);
     // Show at once; the saved values fill in when storage answers.
     const openPanel = () => { panel.style.display = 'block'; placePanel(); chrome.storage.local.get(DEF, fill); };
