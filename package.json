@@ -1,7 +1,7 @@
 {
   "name": "tucm-reader",
   "type": "module",
-  "version": "1.2.83",
+  "version": "1.2.84",
   "private": true,
   "scripts": {
     "dev": "vite",

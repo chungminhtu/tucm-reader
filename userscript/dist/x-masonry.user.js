@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1228.1114
+// @version      2026.1228.1242
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -38,6 +38,8 @@
     'qu\u1ea3ng c\u00e1o t\u1eeb'
   ];
 
+  var FIRST = Object.keys(LABELS).concat(PREFIXES).map(function (s) { return s.charAt(0); }).join('');
+
   var queue = [];
   var queued = new Set();
   var changed = new Set();
@@ -66,11 +68,13 @@
   function directText(el) {
     var text = '';
     for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) text += n.nodeValue;
-    return text && normalize(text);
+    // Most text is no label: its first letter tells, before the costly normalize().
+    text = text.trim();
+    return text && FIRST.indexOf(text.charAt(0).toLowerCase()) >= 0 ? normalize(text) : '';
   }
 
   function isLabelText(t) {
-    if (!t) return false;
+    if (!t || FIRST.indexOf(t.charAt(0)) < 0) return false;
     if (LABELS[t]) return true;
     for (var i = 0; i < PREFIXES.length; i++) {
       var pf = PREFIXES[i];
@@ -121,17 +125,18 @@
   // The text first: it rules out nearly every element, and shouldSkip climbs the page four times.
   function isLabel(el) { return isLabelText(directText(el)) && !shouldSkip(el); }
 
+  // Only elements holding text can be a label, so let the browser walk the text nodes.
   function scanElement(el) {
-    if (!el || el.nodeType !== 1) return;
-    if (el.hasAttribute && el.hasAttribute('data-xab-hidden')) return;
-    if (isLabel(el)) {
+    if (!el || el.nodeType !== 1 || el.hasAttribute('data-xab-hidden')) return;
+    var walk = document.createTreeWalker(el, 4); // 4 = NodeFilter.SHOW_TEXT
+    for (var n = walk.nextNode(), last = null; n; n = walk.nextNode()) {
+      var p = n.parentNode;
+      if (p === last) continue; // directText already took all its text
+      last = p;
+      if (!isLabel(p) || p.closest('[data-xab-hidden]')) continue;
       ensureStyle();
-      hideContainer(el, 'label');
-      return;
+      hideContainer(p, 'label');
     }
-    var kids = el.children;
-    if (!kids) return;
-    for (var i = 0; i < kids.length; i++) scanElement(kids[i]);
   }
 
   function checkNoTime(cell) {
@@ -197,7 +202,10 @@
     requestAnimationFrame(flush);
   }
 
+  var stale = true; // the page changed since the last sweep: a quiet page costs nothing
+  function tick() { if (stale) sweep(); }
   function sweep() {
+    stale = false;
     ensureStyle();
     var cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
     for (var i = 0; i < cells.length; i++) {
@@ -211,6 +219,7 @@
   }
 
   function onMutations(muts) {
+    stale = true;
     for (var i = 0; i < muts.length; i++) {
       var m = muts[i];
       if (m.type === 'characterData') {
@@ -238,7 +247,7 @@
     } else {
       sweep();
     }
-    setInterval(sweep, 1000);
+    setInterval(tick, 1000);
   }
 
   window.__xabAdblock = { sweep: sweep, version: 1 };
@@ -368,7 +377,7 @@ const chrome = (() => {
   return api;
 })();
 
-  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-fc-composer] {\n  display: none !important;\n}\nhtml.fc-nav-off header[role=\"banner\"] {\n  display: none !important;\n}\n/* Post or article page: no side bars, X's own column in the middle. */\n@media (min-width: 600px) {\n  html.fc-read header[role=\"banner\"],\n  html.fc-read [data-testid=\"sidebarColumn\"] {\n    display: none !important;\n  }\n  html.fc-read main[role=\"main\"] {\n    align-items: stretch !important;\n  }\n  /* The wrappers around the column, never anything inside it. */\n  html.fc-read main[role=\"main\"] div:not([data-testid=\"primaryColumn\"], [data-testid=\"primaryColumn\"] *) {\n    width: 100% !important;\n    max-width: none !important;\n  }\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    margin: 0 auto !important;\n  }\n  /* A reading column of 750px on a big screen. In the dialog it fills the dialog,\n     which has its own width. */\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    width: 100% !important;\n    max-width: 750px !important; /* not width: X's column grows (flex) past any width */\n  }\n  html.fc-read.fc-framed [data-testid=\"primaryColumn\"] {\n    max-width: none !important;\n  }\n  html.fc-read [data-fc-read] {\n    box-sizing: border-box !important;\n    width: 100% !important;\n    max-width: none !important;\n  }\n}\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n  pointer-events: none; /* the wrapper may reach over another card: only its content takes clicks */\n}\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] > * {\n  pointer-events: auto;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\n/* Touch, columns: also less room under the buttons and smaller corners. The buttons\n   themselves keep X's size. */\n@media (pointer: coarse) {\n  html.fc-multi [data-fc-av] + * {\n    padding-bottom: 6px !important;\n  }\n  html.fc-multi [data-fc-card] > div {\n    border-radius: 8px;\n  }\n}\n/* X is still filling a card that came back: its outline at the height kept for it. */\nhtml.fc-multi [data-fc-filling]::before {\n  content: '';\n  position: absolute;\n  top: 0;\n  left: 0;\n  box-sizing: border-box;\n  width: 100%;\n  height: var(--fc-box);\n  border: 1px solid rgba(128, 128, 128, 0.25);\n  border-radius: 14px;\n}\n@media (pointer: coarse) {\n  html.fc-multi [data-fc-filling]::before { border-radius: 8px; }\n}\nhtml.fc-multi [data-fc-filling] > div { border-color: transparent !important; }\n/* Posts X joins with a line: one card, one under the other. */\nhtml.fc-multi [data-fc-joined] > div {\n  border-top: 0 !important;\n  border-top-left-radius: 0;\n  border-top-right-radius: 0;\n}\nhtml.fc-multi [data-fc-joined-next] > div {\n  border-bottom: 0 !important;\n  border-bottom-left-radius: 0;\n  border-bottom-right-radius: 0;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one\n   style, in one VERTICAL strip on the right side of every window, with padding to\n   the bottom. Pure CSS, no measuring: it sits ABOVE X's Grok + Chat cluster (top edge\n   113 px from the bottom, 46 px circles at right 17 px; read off the owner's 1600x943 screenshot,\n   assumed 1 screenshot px = 1 CSS px) with a gap; phones (BottomBar, 53 px) lift by 53 px; low\n   windows move the strip left of that cluster. z-index 1 and first in <body>: below X's own\n   buttons, Chat box and menus (assumed to be stacked higher, not checked on real x.com), so\n   X's buttons always stay on top and clickable. Not gated by html.fc-home: #xab-fab shows on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 8px;\n  bottom: calc(124px + env(safe-area-inset-bottom, 0px));\n  z-index: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 6px;\n}\n#fc-fabbar:empty { display: none; }\n@media (max-width: 500px) { #fc-fabbar { bottom: calc(177px + env(safe-area-inset-bottom, 0px)); } }\n@media (max-height: 440px) { #fc-fabbar { right: 72px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }\n@media (max-width: 500px) and (max-height: 440px) { #fc-fabbar { bottom: calc(61px + env(safe-area-inset-bottom, 0px)); } }\n#xab-panel {\n  position: fixed;\n  right: 70px;\n  bottom: 8px;\n  z-index: 1;\n  width: min(250px, calc(100vw - 12px));\n  max-height: calc(100vh - 16px);\n  overflow-y: auto;\n  box-sizing: border-box;\n  padding: 8px;\n  border-radius: 12px;\n  background: #16181c;\n  border: 1px solid #2f3336;\n  box-shadow: 0 4px 20px rgba(0, 0, 0, .5);\n}\n@media (max-width: 500px) { #xab-panel { bottom: 61px; max-height: calc(100vh - 69px); } }\n@media (max-height: 440px) { #xab-panel { right: 124px; } }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#fc-navtoggle { order: 3; }\n#xab-fab { order: 4; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#fc-navtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#fc-navtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone, and touch screens of any width (foldable, tablet): tighter padding. */\n@media (max-width: 599px), (pointer: coarse) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */\nhtml.fc-home [data-fc-card] > div {\n  container-type: inline-size;\n}\n@container (max-width: 319px) {\n  html.fc-home [data-fc-condensed] {\n    flex-direction: column !important;\n  }\n  html.fc-home [data-fc-condensed] > * {\n    width: 100% !important;\n    flex-basis: auto !important;\n    margin-left: 0 !important;\n    margin-right: 0 !important;\n  }\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it.\n   X pads its quote box 12px; in a grid card or reading column that is too much, so\n   the box keeps a tighter padding. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\nhtml.fc-home [data-fc-quote],\nhtml.fc-read [data-fc-quote] {\n  padding: 8px !important;\n}\n@media (pointer: coarse), (max-width: 599px) {\n  html.fc-home [data-fc-quote],\n  html.fc-read [data-fc-quote] {\n    padding: 6px !important;\n  }\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n\n/* A post opened over the page (public/x-dialog.js): X's own post page in a frame. */\n#fc-dialog {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483647;\n  box-sizing: border-box;\n  width: max(min(600px, 94vw), min(var(--fc-dialog-w, 900px), calc(100vw - 200px)));\n  height: 94vh;\n  max-width: none;\n  max-height: none;\n  margin: auto;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid rgba(128, 128, 128, 0.35);\n  border-radius: 16px;\n}\n/* Closed, it keeps its frame at full size out of the window: X's page stays ready in it,\n   and what X does only on screen (video) stops. */\n#fc-dialog:not([open]) {\n  display: block;\n  visibility: hidden;\n  pointer-events: none;\n  transform: translateX(-200vw);\n}\n#fc-dialog-back { display: none; position: fixed; inset: 0; z-index: 2147483646; background: rgba(0, 0, 0, 0.6); }\n#fc-dialog[open] + #fc-dialog-back { display: block; }\n#fc-dialog-frame { display: block; width: 100%; height: 100%; border: 0; opacity: 0; }\n#fc-dialog-close {\n  position: absolute;\n  top: 8px;\n  right: 12px;\n  width: 36px;\n  height: 36px;\n  border: 0;\n  border-radius: 50%;\n  background: rgba(15, 20, 25, 0.75);\n  color: #fff;\n  font-size: 16px;\n  cursor: pointer;\n}\n/* The post as the feed has it, until X's page is drawn below it. */\n#fc-pv {\n  position: absolute;\n  inset: 0;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.fc-pv-in {\n  box-sizing: border-box;\n  padding: var(--fc-pv-top) 16px 24px var(--fc-pv-left);\n}\n.fc-pv-who { display: flex; gap: 8px; align-items: center; }\n.fc-pv-face { flex: none; width: 40px; height: 40px; border-radius: 50%; background: rgba(128, 128, 128, 0.25); }\n.fc-pv-id { min-width: 0; font-size: 15px; line-height: 20px; }\n.fc-pv-name { font-weight: 700; }\n.fc-pv-at { opacity: 0.6; }\n.fc-pv-text { margin-top: var(--fc-pv-gap); overflow-wrap: anywhere; }\n.fc-pv-a { color: #1d9bf0; }\n.fc-pv-pics { display: grid; gap: 2px; margin-top: 12px; border-radius: 16px; overflow: hidden; }\n.fc-pv-pics:not([data-n=\"1\"]) { grid-template-columns: 1fr 1fr; }\n.fc-pv-pic { display: block; width: 100%; max-height: 510px; object-fit: cover; }\n.fc-pv-cover { display: block; width: 100%; object-fit: cover; }\n.fc-pv-title { margin: 16px 0; font-size: 32px; line-height: 1.2; font-weight: 700; }\n.fc-pv-quote { margin-top: 12px; padding: 8px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 16px; }\n@media (pointer: coarse), (max-width: 599px) {\n  .fc-pv-quote { padding: 6px; }\n}\n.fc-pv-quote .fc-pv-text { margin-top: 4px; }\n.fc-pv-wait {\n  width: 24px;\n  height: 24px;\n  margin: 32px auto;\n  border: 3px solid rgba(29, 155, 240, 0.25);\n  border-top-color: #1d9bf0;\n  border-radius: 50%;\n  opacity: 0;\n  animation: fc-pv-spin 0.8s linear infinite, fc-pv-show 0s 0.6s forwards;\n}\n@keyframes fc-pv-spin { to { transform: rotate(360deg); } }\n@keyframes fc-pv-show { to { opacity: 1; } }\n";
+  const XCSS = "/* X (Twitter) masonry grid: static CSS (bypasses X's CSP).\n   Pairs with public/x-masonry.js, which styles X's OWN live cells; nothing here\n   covers, clones or disables X's controls.\n\n   html.fc-home   the grid is on (/home).\n   html.fc-multi  two or more columns; with one column X keeps its own positions.\n   [data-fc-host] X's list container, [data-fc-wide] its ancestors up to <main>. */\n\n/* Full width: keep X's left nav, hide the right sidebar, let the list grow. */\nhtml.fc-home [data-fc-composer] {\n  display: none !important;\n}\nhtml.fc-nav-off header[role=\"banner\"] {\n  display: none !important;\n}\n/* Post or article page: no side bars, X's own column in the middle. */\n@media (min-width: 600px) {\n  html.fc-read header[role=\"banner\"],\n  html.fc-read [data-testid=\"sidebarColumn\"] {\n    display: none !important;\n  }\n  html.fc-read main[role=\"main\"] {\n    align-items: stretch !important;\n  }\n  /* The wrappers around the column, never anything inside it. */\n  html.fc-read main[role=\"main\"] div:not([data-testid=\"primaryColumn\"], [data-testid=\"primaryColumn\"] *) {\n    width: 100% !important;\n    max-width: none !important;\n  }\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    margin: 0 auto !important;\n  }\n  /* A reading column of 750px on a big screen. In the dialog it fills the dialog,\n     which has its own width. */\n  html.fc-read [data-testid=\"primaryColumn\"] {\n    width: 100% !important;\n    max-width: 750px !important; /* not width: X's column grows (flex) past any width */\n  }\n  html.fc-read.fc-framed [data-testid=\"primaryColumn\"] {\n    max-width: none !important;\n  }\n  html.fc-read [data-fc-read] {\n    box-sizing: border-box !important;\n    width: 100% !important;\n    max-width: none !important;\n  }\n}\nhtml.fc-home [data-testid=\"sidebarColumn\"] {\n  display: none !important;\n}\nhtml.fc-home header[role=\"banner\"] {\n  flex-grow: 0 !important;\n}\n/* Pin X's centered nav rail (the fixed header>div>div) to the left edge. */\nhtml.fc-home header[role=\"banner\"] > div > div {\n  left: 0 !important;\n}\nhtml.fc-home main[role=\"main\"] {\n  align-items: stretch !important;\n  min-width: 0 !important;\n}\nhtml.fc-home [data-fc-wide] {\n  width: 100% !important;\n  max-width: none !important;\n}\n\n/* Not inherited: else a moved card restyles every element of its post. */\n@property --fc-x { syntax: '*'; inherits: false; }\n@property --fc-y { syntax: '*'; inherits: false; }\n@property --fc-h { syntax: '*'; inherits: false; }\n\n/* Columns. X's inline translateY stays untouched but is overridden here; the script\n   sets the variables on each cell. The wrapper height drives X's virtualizer. */\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] {\n  position: absolute !important;\n  top: 0;\n  left: 0;\n  width: var(--fc-w) !important;\n  height: var(--fc-h, auto) !important;\n  overflow: visible !important;\n  transform: translate(var(--fc-x, 0px), var(--fc-y, 0px)) !important;\n  pointer-events: none; /* the wrapper may reach over another card: only its content takes clicks */\n}\nhtml.fc-multi [data-testid=\"primaryColumn\"] [data-testid=\"cellInnerDiv\"] > * {\n  pointer-events: auto;\n}\n/* A hidden ad keeps its (1px) wrapper, so X still measures the height we set. */\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] {\n  display: block !important;\n}\nhtml.fc-multi [data-testid=\"cellInnerDiv\"][data-xab-hidden] > * {\n  display: none !important;\n}\n/* The card is the cell's content box. X draws its divider there: replace it. */\nhtml.fc-multi [data-fc-card] > div {\n  box-sizing: border-box;\n  border: 1px solid rgba(128, 128, 128, 0.25) !important;\n  border-radius: 14px;\n}\n/* Touch, columns: also less room under the buttons and smaller corners. The buttons\n   themselves keep X's size. */\n@media (pointer: coarse) {\n  html.fc-multi [data-fc-av] + * {\n    padding-bottom: 6px !important;\n  }\n  html.fc-multi [data-fc-card] > div {\n    border-radius: 8px;\n  }\n}\n/* X is still filling a card that came back: its outline at the height kept for it. */\nhtml.fc-multi [data-fc-filling]::before {\n  content: '';\n  position: absolute;\n  top: 0;\n  left: 0;\n  box-sizing: border-box;\n  width: 100%;\n  height: var(--fc-box);\n  border: 1px solid rgba(128, 128, 128, 0.25);\n  border-radius: 14px;\n}\n@media (pointer: coarse) {\n  html.fc-multi [data-fc-filling]::before { border-radius: 8px; }\n}\nhtml.fc-multi [data-fc-filling] > div { border-color: transparent !important; }\n/* Posts X joins with a line: one card, one under the other. */\nhtml.fc-multi [data-fc-joined] > div {\n  border-top: 0 !important;\n  border-top-left-radius: 0;\n  border-top-right-radius: 0;\n}\nhtml.fc-multi [data-fc-joined-next] > div {\n  border-bottom: 0 !important;\n  border-bottom-left-radius: 0;\n  border-bottom-right-radius: 0;\n}\nhtml.fc-multi [data-fc-host] article {\n  border-radius: 14px;\n  max-width: 100%;\n}\n\n/* Text and media use the full card width: the avatar column sits in the row's\n   top-left corner and only the header line (user name, \"...\" menu) is indented. */\nhtml.fc-home [data-fc-row] {\n  display: block !important;\n  position: relative !important;\n  min-height: 40px !important;\n}\nhtml.fc-home [data-fc-av] {\n  position: absolute !important;\n  top: 0 !important;\n  left: 0 !important;\n  width: 40px !important;\n  height: 40px !important;\n  margin: 0 !important;\n  z-index: 1;\n}\nhtml.fc-home [data-fc-hdr] {\n  margin-left: 52px !important;\n  min-height: 40px !important;\n}\n\n/* Read easily: never clamp tweet text X already loaded. */\n[data-testid=\"tweetText\"] {\n  -webkit-line-clamp: unset !important;\n  max-height: none !important;\n  overflow: visible !important;\n}\n\n/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and\n   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one\n   style, in one VERTICAL strip on the right side of every window, with padding to\n   the bottom. Pure CSS, no measuring: it sits ABOVE X's Grok + Chat cluster (top edge\n   113 px from the bottom, 46 px circles at right 17 px; read off the owner's 1600x943 screenshot,\n   assumed 1 screenshot px = 1 CSS px) with a gap; phones (BottomBar, 53 px) lift by 53 px; low\n   windows move the strip left of that cluster. z-index 1 and first in <body>: below X's own\n   buttons, Chat box and menus (assumed to be stacked higher, not checked on real x.com), so\n   X's buttons always stay on top and clickable. Not gated by html.fc-home: #xab-fab shows on every page. */\n#fc-fabbar {\n  position: fixed;\n  right: 8px;\n  bottom: calc(124px + env(safe-area-inset-bottom, 0px));\n  z-index: 1;\n  display: flex;\n  flex-direction: column;\n  align-items: flex-end;\n  gap: 6px;\n}\n#fc-fabbar:empty { display: none; }\n@media (max-width: 500px) { #fc-fabbar { bottom: calc(177px + env(safe-area-inset-bottom, 0px)); } }\n@media (max-height: 440px) { #fc-fabbar { right: 72px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }\n@media (max-width: 500px) and (max-height: 440px) { #fc-fabbar { bottom: calc(61px + env(safe-area-inset-bottom, 0px)); } }\n#xab-panel {\n  position: fixed;\n  right: 70px;\n  bottom: 8px;\n  z-index: 1;\n  width: min(250px, calc(100vw - 12px));\n  max-height: calc(100vh - 16px);\n  overflow-y: auto;\n  box-sizing: border-box;\n  padding: 8px;\n  border-radius: 12px;\n  background: #16181c;\n  border: 1px solid #2f3336;\n  box-shadow: 0 4px 20px rgba(0, 0, 0, .5);\n}\n@media (max-width: 500px) { #xab-panel { bottom: 61px; max-height: calc(100vh - 69px); } }\n@media (max-height: 440px) { #xab-panel { right: 124px; } }\n#fc-reload { order: 0; }\n#fc-layout { order: 1; }\n#fc-gridtoggle { order: 2; }\n#fc-navtoggle { order: 3; }\n#xab-fab { order: 4; }\n#fc-reload,\n#fc-layout,\n#fc-gridtoggle,\n#fc-navtoggle,\n#xab-fab {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex: 0 0 40px;\n  width: 40px;\n  height: 40px;\n  margin: 0;\n  padding: 0;\n  white-space: nowrap;\n  font: 700 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  color: #fff;\n  background: #1d9bf0;\n  border: none;\n  border-radius: 12px;\n  cursor: pointer;\n  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);\n}\n#fc-fabbar svg { display: block; flex: none; }\n/* Keep the button glyphs (Aa) in the system UI font: the chosen reading font is\n   forced on \"body *\", and this id selector is more specific. */\n#fc-fabbar,\n#fc-fabbar * {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;\n}\n#fc-reload:hover,\n#fc-layout:hover,\n#fc-gridtoggle:hover,\n#fc-navtoggle:hover,\n#xab-fab:hover {\n  background: #1a8cd8;\n}\n\n/* Phone, and touch screens of any width (foldable, tablet): tighter padding. */\n@media (max-width: 599px), (pointer: coarse) {\n  [data-fc-host] article {\n    padding-left: 8px !important;\n    padding-right: 8px !important;\n  }\n}\n\n/* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]\n   sized for its ~550px column. In a narrow card that squeezes the text: stack it.\n   fc-narrow comes from the script, which knows the card width: a container query made\n   the browser style every new post twice. */\nhtml.fc-home.fc-narrow [data-fc-condensed] {\n  flex-direction: column !important;\n}\nhtml.fc-home.fc-narrow [data-fc-condensed] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n\n/* No browser pull-to-refresh / scroll chaining on any X page (grid and normal\n   page). X's own JS pull-to-refresh is stopped in x-masonry.js. */\nhtml, body {\n  overscroll-behavior-y: none !important;\n}\n\n/* Quoted post: a light gray box, so a quote is clear from the post around it.\n   X pads its quote box 12px; in a grid card or reading column that is too much, so\n   the box keeps a tighter padding. */\n[data-fc-quote] {\n  background-color: rgba(128, 128, 128, 0.12) !important;\n}\nhtml.fc-home [data-fc-quote],\nhtml.fc-read [data-fc-quote] {\n  padding: 8px !important;\n}\n@media (pointer: coarse), (max-width: 599px) {\n  html.fc-home [data-fc-quote],\n  html.fc-read [data-fc-quote] {\n    padding: 6px !important;\n  }\n}\n\n/* Quoted X Article: X places the full-width article card (article-cover-image)\n   in the same flex-direction:row container as the quote's tweetText (flex:8 1 0%).\n   The article card takes 100% width, squeezing the tweetText sibling to 0px wide;\n   with our line-clamp override above, that 0px-wide text wraps one character per\n   line and stretches the quote box to thousands of pixels of empty gray space.\n   Stack the row vertically so the article card and any quote text sit cleanly. */\n[data-fc-stack] {\n  flex-direction: column !important;\n}\n[data-fc-stack] > * {\n  width: 100% !important;\n  flex-basis: auto !important;\n  margin-left: 0 !important;\n  margin-right: 0 !important;\n}\n\n/* A post opened over the page (public/x-dialog.js): X's own post page in a frame. */\n#fc-dialog {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483647;\n  box-sizing: border-box;\n  width: max(min(600px, 94vw), min(var(--fc-dialog-w, 900px), calc(100vw - 200px)));\n  height: 94vh;\n  max-width: none;\n  max-height: none;\n  margin: auto;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid rgba(128, 128, 128, 0.35);\n  border-radius: 16px;\n}\n/* Closed, it keeps its frame at full size out of the window: X's page stays ready in it,\n   and what X does only on screen (video) stops. */\n#fc-dialog:not([open]) {\n  display: block;\n  visibility: hidden;\n  pointer-events: none;\n  transform: translateX(-200vw);\n}\n#fc-dialog-back { display: none; position: fixed; inset: 0; z-index: 2147483646; background: rgba(0, 0, 0, 0.6); }\n#fc-dialog[open] + #fc-dialog-back { display: block; }\n#fc-dialog-frame { display: block; width: 100%; height: 100%; border: 0; opacity: 0; }\n#fc-dialog-close {\n  position: absolute;\n  top: 8px;\n  right: 12px;\n  width: 36px;\n  height: 36px;\n  border: 0;\n  border-radius: 50%;\n  background: rgba(15, 20, 25, 0.75);\n  color: #fff;\n  font-size: 16px;\n  cursor: pointer;\n}\n/* The post as the feed has it, until X's page is drawn below it. */\n#fc-pv {\n  position: absolute;\n  inset: 0;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.fc-pv-in {\n  box-sizing: border-box;\n  padding: var(--fc-pv-top) 16px 24px var(--fc-pv-left);\n}\n.fc-pv-who { display: flex; gap: 8px; align-items: center; }\n.fc-pv-face { flex: none; width: 40px; height: 40px; border-radius: 50%; background: rgba(128, 128, 128, 0.25); }\n.fc-pv-id { min-width: 0; font-size: 15px; line-height: 20px; }\n.fc-pv-name { font-weight: 700; }\n.fc-pv-at { opacity: 0.6; }\n.fc-pv-text { margin-top: var(--fc-pv-gap); overflow-wrap: anywhere; }\n.fc-pv-a { color: #1d9bf0; }\n.fc-pv-pics { display: grid; gap: 2px; margin-top: 12px; border-radius: 16px; overflow: hidden; }\n.fc-pv-pics:not([data-n=\"1\"]) { grid-template-columns: 1fr 1fr; }\n.fc-pv-pic { display: block; width: 100%; max-height: 510px; object-fit: cover; }\n.fc-pv-cover { display: block; width: 100%; object-fit: cover; }\n.fc-pv-title { margin: 16px 0; font-size: 32px; line-height: 1.2; font-weight: 700; }\n.fc-pv-quote { margin-top: 12px; padding: 8px; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 16px; }\n@media (pointer: coarse), (max-width: 599px) {\n  .fc-pv-quote { padding: 6px; }\n}\n.fc-pv-quote .fc-pv-text { margin-top: 4px; }\n.fc-pv-wait {\n  width: 24px;\n  height: 24px;\n  margin: 32px auto;\n  border: 3px solid rgba(29, 155, 240, 0.25);\n  border-top-color: #1d9bf0;\n  border-radius: 50%;\n  opacity: 0;\n  animation: fc-pv-spin 0.8s linear infinite, fc-pv-show 0s 0.6s forwards;\n}\n@keyframes fc-pv-spin { to { transform: rotate(360deg); } }\n@keyframes fc-pv-show { to { opacity: 1; } }\n";
   function startMasonry() {
     const st = document.createElement('style'); st.id = 'xab-fc-css'; st.textContent = XCSS;
     (document.head || document.documentElement).appendChild(st);
@@ -467,10 +476,15 @@ const chrome = (() => {
   var order = [];             // records of every known cell, in timeline order
   var byEl = new WeakMap();   // live cell -> record
   var watched = new WeakSet(); // cells / contents already observed
+  // What changed since the last relayout; everything else keeps what is known of it.
+  var touched = new Set();    // cells X changed inside: tag, measure and read them again
+  var offsets = new WeakMap(); // cell -> X's offset, until X writes its style again
+  var listNew = true;         // cells added or removed
+  var hostW = -1, hostTop = 0;
   var live = [];              // records of the cells mounted now
   var cols = 0, colW = 0;
   var pinnedCols = 0;         // column count the pinned columns belong to
-  var lastShift = 0, lastEnd = 0;
+  var lastShift = 0, lastEnd = 0, lastTop = NaN;
   var cellMo = null, sizeRo = null, presizeEl = null;
 
   function setVar(el, name, value) {
@@ -478,8 +492,14 @@ const chrome = (() => {
   }
   // X's own offset of a cell (inline transform: translateY(Npx)).
   function offsetOf(cell) {
-    var m = /translateY\(([-\d.]+)px\)/.exec(cell.style.transform);
-    return m ? parseFloat(m[1]) : 0;
+    var t = offsets.get(cell);
+    if (t === undefined) {
+      var m = /translateY\(([-\d.]+)px\)/.exec(cell.style.transform), rec = byEl.get(cell);
+      t = m ? parseFloat(m[1]) : 0;
+      offsets.set(cell, t);
+      if (rec && rec.drawn && !cell.style.getPropertyValue('--fc-h')) rec.drawn = null; // X replaced the whole style
+    }
+    return t;
   }
   function keyOf(cell) {
     var link = cell.querySelector('article a[href*="/status/"]');
@@ -497,7 +517,7 @@ const chrome = (() => {
     for (i = 0; i < n; i++) {
       recs.push(byEl.get(cells[i]));
       if (!recs[i]) fresh = true;
-      else if (recs[i].key.charAt(0) === 'x') recs[i].key = keyOf(cells[i]); // X filled a placeholder
+      else if (recs[i].key.charAt(0) === 'x' && touched.has(cells[i])) recs[i].key = keyOf(cells[i]); // X filled a placeholder
     }
     if (fresh) {
       var at = new Map();
@@ -519,7 +539,7 @@ const chrome = (() => {
         if (recs[i] && byEl.get(cells[i]) === recs[i]) continue;
         if (recs[i]) { recs[i].hold = Date.now() + HOLD; recs[i].since = Date.now(); } // remount restarts the fill clock: time unmounted must not count
         else recs[i] = { key: keys[i], col: -1, pinned: false, hold: 0, gone: false, up: false, down: false, joined: false, settled: false, since: 0, h: 0, y: 0, base: 0 };
-        recs[i].el = cells[i];
+        recs[i].el = cells[i]; recs[i].drawn = null; recs[i].seen = -1; recs[i].late = recs[i].linked = false;
         byEl.set(cells[i], recs[i]);
       }
     }
@@ -582,81 +602,152 @@ const chrome = (() => {
     }
     return Math.max(base + 1, Math.min.apply(null, bottoms));
   }
-  function relayout() {
+  // Notes what X changed. Returns whether the grid may have to move; a change inside a post
+  // does so only through its height, which the ResizeObserver reports.
+  function note(records) {
+    var move = false;
+    for (var i = 0; i < records.length; i++) {
+      var m = records[i], t = m.target;
+      if (t === host) {
+        listNew = move = true;
+        for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) touched.add(m.addedNodes[j]);
+      } else if (m.type === 'attributes') {
+        move = true;
+        if (m.attributeName === 'style') offsets.delete(t); else touched.add(t);
+      } else {
+        if (t.parentNode === host) move = true; // the content box itself was replaced
+        while (t && t.parentNode !== host) t = t.parentNode;
+        if (t) touched.add(t);
+      }
+    }
+    return move;
+  }
+  function onCells(records) { if (note(records)) relayout(false, null, true); }
+  // Runs before the next paint. The host's entry says when the columns may change; a post
+  // whose height is the known one needs nothing.
+  function onSizes(entries) {
+    var again = false, sizes = new Map();
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i], t = e.target;
+      if (t === host) { if (e.contentRect.width !== hostW) { hostW = e.contentRect.width; again = true; } continue; }
+      var rec = t.parentNode && byEl.get(t.parentNode), h = Math.ceil(e.borderBoxSize[0].blockSize);
+      if (rec && rec.el === t.parentNode && rec.seen !== h) sizes.set(t.parentNode, h);
+    }
+    if (again && measure()) return; // every height was read again, at the new width
+    if (sizes.size) relayout(false, sizes);
+  }
+  // full: read every mounted cell again (new column width). sizes: cell -> its new height.
+  // echo: X wrote something, perhaps only its offsets.
+  function relayout(full, sizes, echo) {
     if (!host || cols < 2) return;
-    var cells = [], i, rec;
-    for (i = 0; i < host.children.length; i++) {
-      var el = host.children[i];
-      if (el.getAttribute('data-testid') === 'cellInnerDiv') cells.push({ el: el, t: offsetOf(el) });
+    note(cellMo.takeRecords());
+    var cells = [], i, rec, now = Date.now();
+    for (var el = host.firstElementChild; el; el = el.nextElementSibling) {
+      if (byEl.has(el) || el.getAttribute('data-testid') === 'cellInnerDiv') cells.push({ el: el, t: offsetOf(el) });
     }
     if (!cells.length) return;
     cells.sort(function (a, b) { return a.t - b.t; }); // stable: ties keep DOM order
-    // Tags first (they change heights), then reads, then writes: one forced layout.
-    cells.forEach(function (c) { tagCell(c.el); });
-    var t0 = cells[0].t;
-    var mounted = reconcile(cells.map(function (c) { return c.el; }));
+    var t0 = cells[0].t, same = !listNew && cells.length === live.length;
+    for (i = 0; same && i < cells.length; i++) same = live[i].el === cells[i].el;
+    // X only moved its offsets after our heights: the cards stay where they are.
+    if (echo && same && !touched.size && t0 === lastTop && live.every(function (r) { return r.drawn && !(r.late && r.hold <= now); })) return;
+    // Tags first (they change heights), then reads, then writes: one forced layout at most.
+    cells.forEach(function (c) { if (full || touched.has(c.el) || !byEl.has(c.el)) tagCell(c.el); });
+    var mounted = same ? live : reconcile(cells.map(function (c) { return c.el; })), read = !!full;
     for (i = 0; i < cells.length; i++) {
       var cell = cells[i].el, body = cell.firstElementChild;
       rec = mounted[i];
-      var h = body ? Math.ceil(body.getBoundingClientRect().height) : 0;
+      var fresh = full || rec.seen < 0 || touched.has(cell), grown = !!sizes && sizes.has(cell);
+      if (!fresh && !grown && !(rec.late && rec.hold <= now)) {
+        if (rec.late && rec.wait) relayoutSoon(rec.hold); // its own hold ends later than the one that woke us
+        continue;
+      }
+      if (fresh && (!body || cell.hasAttribute('data-xab-hidden'))) rec.seen = 0; // x.css hides it: no need to ask
+      else if (fresh) { rec.seen = Math.ceil(body.getBoundingClientRect().height); read = true; }
+      else if (grown) rec.seen = sizes.get(cell);
+      var h = rec.seen;
       if (rec.key === 'x:') rec.hold = 0; // an empty cell has nothing to fill
-      var held = rec.hold > Date.now();
+      var held = rec.late = rec.hold > now; // late: look again when the hold is over
       rec.gone = cell.hasAttribute('data-xab-hidden') || (rec.gone && held);
-      if (h > 1 && !held) { var links = linksOf(cell); rec.up = links.up; rec.down = links.down; }
+      if (fresh) rec.linked = false;
+      if (h > 1 && !held && !rec.linked) { var links = linksOf(cell); rec.up = links.up; rec.down = links.down; rec.linked = true; }
       if (h <= 1 || rec.gone) h = 0; // X's empty separators and hidden ads take no room
       // While X fills a remounted card it is first shorter, or for a moment taller.
-      if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { rec.box = h < rec.h; h = rec.h; relayoutSoon(rec.hold); }
-      else rec.box = false;
-      if (h !== rec.h) { rec.since = Date.now(); rec.settled = false; } // accepted height: X is filling again
+      if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { rec.box = h < rec.h; h = rec.h; rec.wait = true; relayoutSoon(rec.hold); }
+      else rec.box = rec.wait = false;
+      if (h !== rec.h) { rec.since = now; rec.settled = false; } // accepted height: X is filling again
       rec.h = h;
-      if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'], childList: true }); }
+      if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'] }); }
       if (body && !watched.has(body)) { watched.add(body); sizeRo.observe(body); }
     }
     // Drop references to cells X removed (they would leak whole posts).
-    live.forEach(function (r) {
+    if (!same) live.forEach(function (r) {
       if (!r.el || r.el.isConnected) return;
       r.el = null;
-      if (Date.now() - r.since > HOLD) r.settled = true; // never unset here: a remount resets since, and only a settled height is held against growth \u2014 an unsettled card grows at once
+      if (now - r.since > HOLD) r.settled = true; // never unset here: a remount resets since, and only a settled height is held against growth \u2014 an unsettled card grows at once
     });
-    live = mounted;
-    // Pin what is above, on, or up to one screen below the viewport.
-    var hostTop = host.getBoundingClientRect().top;
+    live = mounted; lastTop = t0;
+    listNew = false; touched.clear();
+    // Pin what is above, on, or up to one screen below the viewport. Without a new cell the
+    // place read last is near enough, and reading it here would force a layout.
+    if (read) hostTop = host.getBoundingClientRect().top;
     var end = place(window.innerHeight * 2 - hostTop - t0 + (mounted[0].base || 0));
     // X's offset of the first mounted cell depends only on cells above it: anchor there.
-    var shift = t0 - mounted[0].base;
-    var next = order.indexOf(mounted[mounted.length - 1]) + 1;
+    var shift = t0 - mounted[0].base, first = order.indexOf(mounted[0]);
     for (i = 0; i < mounted.length; i++) {
       rec = mounted[i];
-      var after = i + 1 < mounted.length ? mounted[i + 1].base : (next < order.length ? order[next].base : end);
-      var joinedNext = false;
-      for (var q = order.indexOf(rec) + 1; q < order.length && !order[q].h; q++);
+      var after = first + i + 1 < order.length ? order[first + i + 1].base : end, joinedNext = false;
+      for (var q = first + i + 1; q < order.length && !order[q].h; q++);
       if (rec.h && order[q]) joinedNext = order[q].joined;
-      if (rec.el.hasAttribute('data-fc-joined') !== rec.joined) rec.el.toggleAttribute('data-fc-joined', rec.joined);
-      if (rec.el.hasAttribute('data-fc-joined-next') !== joinedNext) rec.el.toggleAttribute('data-fc-joined-next', joinedNext);
-      setVar(rec.el, '--fc-x', rec.col * (colW + GAP) + 'px');
-      setVar(rec.el, '--fc-y', rec.y + shift + 'px');
-      setVar(rec.el, '--fc-h', after - rec.base + 'px');
-      // Still filling: draw the card at the height kept for it, or its place looks like a hole.
-      if (rec.box) setVar(rec.el, '--fc-box', rec.h + 'px'); else if (rec.el.style.getPropertyValue('--fc-box')) rec.el.style.removeProperty('--fc-box');
-      if (rec.el.hasAttribute('data-fc-filling') !== !!rec.box) rec.el.toggleAttribute('data-fc-filling', !!rec.box);
+      draw(rec, rec.col * (colW + GAP), rec.y + shift, after - rec.base, rec.joined, joinedNext, rec.box ? rec.h : 0);
     }
     lastShift = shift; lastEnd = end;
     presize(false);
     cellMo.takeRecords(); // our own style writes
   }
+  // Writes only what differs from what this cell already has.
+  function draw(rec, x, y, h, joined, joinedNext, box) {
+    var el = rec.el, d = rec.drawn;
+    if (!d) {
+      d = rec.drawn = {};
+      d.joined = el.hasAttribute('data-fc-joined'); d.joinedNext = el.hasAttribute('data-fc-joined-next');
+      d.box = el.hasAttribute('data-fc-filling') ? -1 : 0;
+    }
+    if (d.joined !== joined) el.toggleAttribute('data-fc-joined', d.joined = joined);
+    if (d.joinedNext !== joinedNext) el.toggleAttribute('data-fc-joined-next', d.joinedNext = joinedNext);
+    if (d.x !== x) el.style.setProperty('--fc-x', (d.x = x) + 'px');
+    if (d.y !== y) el.style.setProperty('--fc-y', (d.y = y) + 'px');
+    if (d.h !== h) el.style.setProperty('--fc-h', (d.h = h) + 'px');
+    // Still filling: draw the card at the height kept for it, or its place looks like a hole.
+    if (d.box !== box) {
+      if (box) el.style.setProperty('--fc-box', box + 'px'); else el.style.removeProperty('--fc-box');
+      el.toggleAttribute('data-fc-filling', !!box);
+      d.box = box;
+    }
+  }
   // X measures a cell the moment it mounts, before any observer of ours runs, and
   // moves the scroll by the difference to the height it remembers. So the known cells
   // just outside the mounted slice get their wrapper height from a style rule keyed by
   // the offset X will give them. Writing a stylesheet restyles the page, so it covers
-  // extra cells and is written again only when a needed rule is missing or changed.
+  // extra cells and is written again only when a needed rule is missing or changed: only on
+  // the side the reader scrolls to, so a scroll through new posts writes nothing. Not at
+  // scrollend: that comes after every wheel notch. Below, X mounts and drops
+  // the last cells at once: cells never near the screen (not pinned) are no reason to write.
   var sized = new Map(); // offset -> height, as written
   function sizeAt(i) {
     return (i + 1 < order.length ? order[i + 1].base : lastEnd) - order[i].base;
   }
+  var dir = 1, lastY = 0;
+  window.addEventListener('scroll', function (e) { // capture: before X mounts cells for it
+    if (e.target !== document || !live.length) return;
+    var y = window.scrollY, d = y < lastY ? -1 : y > lastY ? 1 : dir;
+    lastY = y;
+    if (d !== dir) { dir = d; presize(false); }
+  }, { capture: true, passive: true });
   function presize(all) {
     var a = order.indexOf(live[0]), b = order.indexOf(live[live.length - 1]), i, ok = !all;
     for (i = Math.max(0, a - 25); ok && i < Math.min(order.length, b + 26); i++) {
-      if (i < a || i > b) ok = sized.get(order[i].base + lastShift) === sizeAt(i);
+      if (i < a ? dir < 0 : i > b && dir > 0 && order[i].pinned) ok = sized.get(order[i].base + lastShift) === sizeAt(i);
     }
     if (ok) return;
     sized = new Map();
@@ -738,16 +829,18 @@ const chrome = (() => {
   var soon = 0;
   function relayoutSoon(at) {
     if (soon) return;
-    soon = setTimeout(function () { soon = 0; relayout(); }, Math.max(50, at - Date.now()));
+    soon = setTimeout(function () { soon = 0; relayout(); }, Math.max(50, at - Date.now() + 2));
   }
-  // Column count / width from the real space. Returns with cols = 1 for X's own layout.
+  // Column count / width from the real space, cols = 1 for X's own layout. Returns whether they changed.
   function measure() {
     if (!host) return;
     var n = colCount();
     GAP = viewWidth() < 600 || matchMedia('(pointer: coarse)').matches ? 4 : 10;
     var root = document.documentElement;
     var w = n > 1 ? Math.floor((host.clientWidth - (n - 1) * GAP) / n) : 0;
-    if (n === cols && w === colW) return;
+    // Cards narrower than 320px inside (a card in columns has a 1px border on each side).
+    root.classList.toggle('fc-narrow', (n > 1 ? w - 2 : host.clientWidth) < 320);
+    if (n === cols && w === colW) return false;
     for (var i = 0; i < order.length; i++) {
       order[i].hold = 0; // heights change with the width
       if (n !== pinnedCols) order[i].pinned = false;
@@ -756,7 +849,8 @@ const chrome = (() => {
     root.classList.toggle('fc-multi', n > 1);
     root.setAttribute('data-fc-cols', String(n));
     setVar(root, '--fc-w', w + 'px');
-    relayout();
+    relayout(true);
+    return true;
   }
   function mount(list) {
     if (host === list) return;
@@ -769,11 +863,12 @@ const chrome = (() => {
     }
     // Mutation and resize callbacks run before the next paint, so a new or resized
     // cell is never drawn in the wrong place.
-    cellMo = new MutationObserver(relayout);
-    cellMo.observe(host, { childList: true });
-    sizeRo = new ResizeObserver(function () { measure(); relayout(); });
+    cellMo = new MutationObserver(onCells);
+    cellMo.observe(host, { childList: true, subtree: true });
+    sizeRo = new ResizeObserver(onSizes);
     sizeRo.observe(host);
     watched = new WeakSet();
+    touched = new Set(host.children); offsets = new WeakMap(); listNew = true; hostW = -1;
     cols = 0; colW = 0;
     measure();
   }
@@ -788,6 +883,7 @@ const chrome = (() => {
       s.removeProperty('--fc-x'); s.removeProperty('--fc-y'); s.removeProperty('--fc-h'); s.removeProperty('--fc-box');
       host.children[i].removeAttribute('data-fc-filling');
     }
+    live.forEach(function (r) { r.drawn = null; });
     host.removeAttribute('data-fc-host');
     wide.forEach(function (p) { p.removeAttribute('data-fc-wide'); });
     wide = []; host = null; cols = 0; colW = 0; live = [];
@@ -798,12 +894,16 @@ const chrome = (() => {
   // Quote marks outside the grid (post pages, profiles, one column).
   function tagPage() {
     if (host && cols > 1) return;
-    if (host) for (var i = 0; i < host.children.length; i++) tagCell(host.children[i]);
+    if (host) { touched.forEach(tagCell); touched.clear(); }
     else tagPosts(document);
   }
   var tagSoon = 0;
-  function onPageChange() {
-    sync();
+  function onPageChange(records) {
+    // Only X's list or its posts changed: the grid's own observer has it.
+    var inList = !!records && !!host && host.isConnected;
+    for (var i = 0; inList && i < records.length; i++) inList = host.contains(records[i].target);
+    if (inList && cols > 1) return;
+    if (!inList) sync();
     if (!tagSoon) tagSoon = requestAnimationFrame(function () { tagSoon = 0; tagPage(); });
   }
   var lastComposer = null;

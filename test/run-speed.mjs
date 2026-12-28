@@ -72,8 +72,8 @@ res.nodes = await page.evaluate(() => document.querySelectorAll('*').length);
 const video = await close(); await browser.close();
 for (const [k, v] of Object.entries(res)) console.log(k, JSON.stringify(v));
 console.log('errors', errors.length, errors.slice(0, 2).join(' | ')); console.log('our scripts', ourIds.size); console.log('Video:', video);
-// Limits with room for a busy machine; 1.2.81 fails the scroll one (645: the ad scan walked every post again).
-const bad = [['dialogOpen', res.dialogOpen.median, 50], ['dialogOpenAgain', res.dialogOpenAgain.median, 50], ['dialogClose', res.dialogClose.median, 50], ['layoutSwitch', res.layoutSwitch.median, 30], ['idleMsPerSec', res.idleMsPerSec, 20], ['busyMsPerSec', res.busyMsPerSec, 20], ['scrollMsPerSec', res.scrollMsPerSec, 500]].filter(([, v, max]) => !(v <= max));
+// Limits with room for a busy machine; 1.2.81 (645) and 1.2.83 (333) fail the scroll one, 1.2.84 is near 85.
+const bad = [['dialogOpen', res.dialogOpen.median, 50], ['dialogOpenAgain', res.dialogOpenAgain.median, 50], ['dialogClose', res.dialogClose.median, 50], ['layoutSwitch', res.layoutSwitch.median, 30], ['idleMsPerSec', res.idleMsPerSec, 20], ['busyMsPerSec', res.busyMsPerSec, 20], ['scrollMsPerSec', res.scrollMsPerSec, PAD > 200 ? 500 : 250]].filter(([, v, max]) => !(v <= max));
 bad.forEach(([k, v, max]) => console.log('FAIL', k, v, '>', max));
 const pass = !bad.length && !errors.length && ourIds.size > 0;
 console.log(pass ? 'PASS' : 'FAIL'); process.exit(pass ? 0 : 1);

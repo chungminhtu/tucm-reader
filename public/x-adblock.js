@@ -20,6 +20,8 @@
     'qu\u1ea3ng c\u00e1o t\u1eeb'
   ];
 
+  var FIRST = Object.keys(LABELS).concat(PREFIXES).map(function (s) { return s.charAt(0); }).join('');
+
   var queue = [];
   var queued = new Set();
   var changed = new Set();
@@ -48,11 +50,13 @@
   function directText(el) {
     var text = '';
     for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) text += n.nodeValue;
-    return text && normalize(text);
+    // Most text is no label: its first letter tells, before the costly normalize().
+    text = text.trim();
+    return text && FIRST.indexOf(text.charAt(0).toLowerCase()) >= 0 ? normalize(text) : '';
   }
 
   function isLabelText(t) {
-    if (!t) return false;
+    if (!t || FIRST.indexOf(t.charAt(0)) < 0) return false;
     if (LABELS[t]) return true;
     for (var i = 0; i < PREFIXES.length; i++) {
       var pf = PREFIXES[i];
@@ -103,17 +107,18 @@
   // The text first: it rules out nearly every element, and shouldSkip climbs the page four times.
   function isLabel(el) { return isLabelText(directText(el)) && !shouldSkip(el); }
 
+  // Only elements holding text can be a label, so let the browser walk the text nodes.
   function scanElement(el) {
-    if (!el || el.nodeType !== 1) return;
-    if (el.hasAttribute && el.hasAttribute('data-xab-hidden')) return;
-    if (isLabel(el)) {
+    if (!el || el.nodeType !== 1 || el.hasAttribute('data-xab-hidden')) return;
+    var walk = document.createTreeWalker(el, 4); // 4 = NodeFilter.SHOW_TEXT
+    for (var n = walk.nextNode(), last = null; n; n = walk.nextNode()) {
+      var p = n.parentNode;
+      if (p === last) continue; // directText already took all its text
+      last = p;
+      if (!isLabel(p) || p.closest('[data-xab-hidden]')) continue;
       ensureStyle();
-      hideContainer(el, 'label');
-      return;
+      hideContainer(p, 'label');
     }
-    var kids = el.children;
-    if (!kids) return;
-    for (var i = 0; i < kids.length; i++) scanElement(kids[i]);
   }
 
   function checkNoTime(cell) {
@@ -179,7 +184,10 @@
     requestAnimationFrame(flush);
   }
 
+  var stale = true; // the page changed since the last sweep: a quiet page costs nothing
+  function tick() { if (stale) sweep(); }
   function sweep() {
+    stale = false;
     ensureStyle();
     var cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
     for (var i = 0; i < cells.length; i++) {
@@ -193,6 +201,7 @@
   }
 
   function onMutations(muts) {
+    stale = true;
     for (var i = 0; i < muts.length; i++) {
       var m = muts[i];
       if (m.type === 'characterData') {
@@ -220,7 +229,7 @@
     } else {
       sweep();
     }
-    setInterval(sweep, 1000);
+    setInterval(tick, 1000);
   }
 
   window.__xabAdblock = { sweep: sweep, version: 1 };

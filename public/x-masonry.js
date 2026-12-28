@@ -92,10 +92,15 @@
   var order = [];             // records of every known cell, in timeline order
   var byEl = new WeakMap();   // live cell -> record
   var watched = new WeakSet(); // cells / contents already observed
+  // What changed since the last relayout; everything else keeps what is known of it.
+  var touched = new Set();    // cells X changed inside: tag, measure and read them again
+  var offsets = new WeakMap(); // cell -> X's offset, until X writes its style again
+  var listNew = true;         // cells added or removed
+  var hostW = -1, hostTop = 0;
   var live = [];              // records of the cells mounted now
   var cols = 0, colW = 0;
   var pinnedCols = 0;         // column count the pinned columns belong to
-  var lastShift = 0, lastEnd = 0;
+  var lastShift = 0, lastEnd = 0, lastTop = NaN;
   var cellMo = null, sizeRo = null, presizeEl = null;
 
   function setVar(el, name, value) {
@@ -103,8 +108,14 @@
   }
   // X's own offset of a cell (inline transform: translateY(Npx)).
   function offsetOf(cell) {
-    var m = /translateY\(([-\d.]+)px\)/.exec(cell.style.transform);
-    return m ? parseFloat(m[1]) : 0;
+    var t = offsets.get(cell);
+    if (t === undefined) {
+      var m = /translateY\(([-\d.]+)px\)/.exec(cell.style.transform), rec = byEl.get(cell);
+      t = m ? parseFloat(m[1]) : 0;
+      offsets.set(cell, t);
+      if (rec && rec.drawn && !cell.style.getPropertyValue('--fc-h')) rec.drawn = null; // X replaced the whole style
+    }
+    return t;
   }
   function keyOf(cell) {
     var link = cell.querySelector('article a[href*="/status/"]');
@@ -122,7 +133,7 @@
     for (i = 0; i < n; i++) {
       recs.push(byEl.get(cells[i]));
       if (!recs[i]) fresh = true;
-      else if (recs[i].key.charAt(0) === 'x') recs[i].key = keyOf(cells[i]); // X filled a placeholder
+      else if (recs[i].key.charAt(0) === 'x' && touched.has(cells[i])) recs[i].key = keyOf(cells[i]); // X filled a placeholder
     }
     if (fresh) {
       var at = new Map();
@@ -144,7 +155,7 @@
         if (recs[i] && byEl.get(cells[i]) === recs[i]) continue;
         if (recs[i]) { recs[i].hold = Date.now() + HOLD; recs[i].since = Date.now(); } // remount restarts the fill clock: time unmounted must not count
         else recs[i] = { key: keys[i], col: -1, pinned: false, hold: 0, gone: false, up: false, down: false, joined: false, settled: false, since: 0, h: 0, y: 0, base: 0 };
-        recs[i].el = cells[i];
+        recs[i].el = cells[i]; recs[i].drawn = null; recs[i].seen = -1; recs[i].late = recs[i].linked = false;
         byEl.set(cells[i], recs[i]);
       }
     }
@@ -207,81 +218,152 @@
     }
     return Math.max(base + 1, Math.min.apply(null, bottoms));
   }
-  function relayout() {
+  // Notes what X changed. Returns whether the grid may have to move; a change inside a post
+  // does so only through its height, which the ResizeObserver reports.
+  function note(records) {
+    var move = false;
+    for (var i = 0; i < records.length; i++) {
+      var m = records[i], t = m.target;
+      if (t === host) {
+        listNew = move = true;
+        for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) touched.add(m.addedNodes[j]);
+      } else if (m.type === 'attributes') {
+        move = true;
+        if (m.attributeName === 'style') offsets.delete(t); else touched.add(t);
+      } else {
+        if (t.parentNode === host) move = true; // the content box itself was replaced
+        while (t && t.parentNode !== host) t = t.parentNode;
+        if (t) touched.add(t);
+      }
+    }
+    return move;
+  }
+  function onCells(records) { if (note(records)) relayout(false, null, true); }
+  // Runs before the next paint. The host's entry says when the columns may change; a post
+  // whose height is the known one needs nothing.
+  function onSizes(entries) {
+    var again = false, sizes = new Map();
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i], t = e.target;
+      if (t === host) { if (e.contentRect.width !== hostW) { hostW = e.contentRect.width; again = true; } continue; }
+      var rec = t.parentNode && byEl.get(t.parentNode), h = Math.ceil(e.borderBoxSize[0].blockSize);
+      if (rec && rec.el === t.parentNode && rec.seen !== h) sizes.set(t.parentNode, h);
+    }
+    if (again && measure()) return; // every height was read again, at the new width
+    if (sizes.size) relayout(false, sizes);
+  }
+  // full: read every mounted cell again (new column width). sizes: cell -> its new height.
+  // echo: X wrote something, perhaps only its offsets.
+  function relayout(full, sizes, echo) {
     if (!host || cols < 2) return;
-    var cells = [], i, rec;
-    for (i = 0; i < host.children.length; i++) {
-      var el = host.children[i];
-      if (el.getAttribute('data-testid') === 'cellInnerDiv') cells.push({ el: el, t: offsetOf(el) });
+    note(cellMo.takeRecords());
+    var cells = [], i, rec, now = Date.now();
+    for (var el = host.firstElementChild; el; el = el.nextElementSibling) {
+      if (byEl.has(el) || el.getAttribute('data-testid') === 'cellInnerDiv') cells.push({ el: el, t: offsetOf(el) });
     }
     if (!cells.length) return;
     cells.sort(function (a, b) { return a.t - b.t; }); // stable: ties keep DOM order
-    // Tags first (they change heights), then reads, then writes: one forced layout.
-    cells.forEach(function (c) { tagCell(c.el); });
-    var t0 = cells[0].t;
-    var mounted = reconcile(cells.map(function (c) { return c.el; }));
+    var t0 = cells[0].t, same = !listNew && cells.length === live.length;
+    for (i = 0; same && i < cells.length; i++) same = live[i].el === cells[i].el;
+    // X only moved its offsets after our heights: the cards stay where they are.
+    if (echo && same && !touched.size && t0 === lastTop && live.every(function (r) { return r.drawn && !(r.late && r.hold <= now); })) return;
+    // Tags first (they change heights), then reads, then writes: one forced layout at most.
+    cells.forEach(function (c) { if (full || touched.has(c.el) || !byEl.has(c.el)) tagCell(c.el); });
+    var mounted = same ? live : reconcile(cells.map(function (c) { return c.el; })), read = !!full;
     for (i = 0; i < cells.length; i++) {
       var cell = cells[i].el, body = cell.firstElementChild;
       rec = mounted[i];
-      var h = body ? Math.ceil(body.getBoundingClientRect().height) : 0;
+      var fresh = full || rec.seen < 0 || touched.has(cell), grown = !!sizes && sizes.has(cell);
+      if (!fresh && !grown && !(rec.late && rec.hold <= now)) {
+        if (rec.late && rec.wait) relayoutSoon(rec.hold); // its own hold ends later than the one that woke us
+        continue;
+      }
+      if (fresh && (!body || cell.hasAttribute('data-xab-hidden'))) rec.seen = 0; // x.css hides it: no need to ask
+      else if (fresh) { rec.seen = Math.ceil(body.getBoundingClientRect().height); read = true; }
+      else if (grown) rec.seen = sizes.get(cell);
+      var h = rec.seen;
       if (rec.key === 'x:') rec.hold = 0; // an empty cell has nothing to fill
-      var held = rec.hold > Date.now();
+      var held = rec.late = rec.hold > now; // late: look again when the hold is over
       rec.gone = cell.hasAttribute('data-xab-hidden') || (rec.gone && held);
-      if (h > 1 && !held) { var links = linksOf(cell); rec.up = links.up; rec.down = links.down; }
+      if (fresh) rec.linked = false;
+      if (h > 1 && !held && !rec.linked) { var links = linksOf(cell); rec.up = links.up; rec.down = links.down; rec.linked = true; }
       if (h <= 1 || rec.gone) h = 0; // X's empty separators and hidden ads take no room
       // While X fills a remounted card it is first shorter, or for a moment taller.
-      if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { rec.box = h < rec.h; h = rec.h; relayoutSoon(rec.hold); }
-      else rec.box = false;
-      if (h !== rec.h) { rec.since = Date.now(); rec.settled = false; } // accepted height: X is filling again
+      if (rec.h && h !== rec.h && held && !rec.gone && (h < rec.h || rec.settled)) { rec.box = h < rec.h; h = rec.h; rec.wait = true; relayoutSoon(rec.hold); }
+      else rec.box = rec.wait = false;
+      if (h !== rec.h) { rec.since = now; rec.settled = false; } // accepted height: X is filling again
       rec.h = h;
-      if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'], childList: true }); }
+      if (!watched.has(cell)) { watched.add(cell); cellMo.observe(cell, { attributes: true, attributeFilter: ['style', 'data-xab-hidden'] }); }
       if (body && !watched.has(body)) { watched.add(body); sizeRo.observe(body); }
     }
     // Drop references to cells X removed (they would leak whole posts).
-    live.forEach(function (r) {
+    if (!same) live.forEach(function (r) {
       if (!r.el || r.el.isConnected) return;
       r.el = null;
-      if (Date.now() - r.since > HOLD) r.settled = true; // never unset here: a remount resets since, and only a settled height is held against growth — an unsettled card grows at once
+      if (now - r.since > HOLD) r.settled = true; // never unset here: a remount resets since, and only a settled height is held against growth — an unsettled card grows at once
     });
-    live = mounted;
-    // Pin what is above, on, or up to one screen below the viewport.
-    var hostTop = host.getBoundingClientRect().top;
+    live = mounted; lastTop = t0;
+    listNew = false; touched.clear();
+    // Pin what is above, on, or up to one screen below the viewport. Without a new cell the
+    // place read last is near enough, and reading it here would force a layout.
+    if (read) hostTop = host.getBoundingClientRect().top;
     var end = place(window.innerHeight * 2 - hostTop - t0 + (mounted[0].base || 0));
     // X's offset of the first mounted cell depends only on cells above it: anchor there.
-    var shift = t0 - mounted[0].base;
-    var next = order.indexOf(mounted[mounted.length - 1]) + 1;
+    var shift = t0 - mounted[0].base, first = order.indexOf(mounted[0]);
     for (i = 0; i < mounted.length; i++) {
       rec = mounted[i];
-      var after = i + 1 < mounted.length ? mounted[i + 1].base : (next < order.length ? order[next].base : end);
-      var joinedNext = false;
-      for (var q = order.indexOf(rec) + 1; q < order.length && !order[q].h; q++);
+      var after = first + i + 1 < order.length ? order[first + i + 1].base : end, joinedNext = false;
+      for (var q = first + i + 1; q < order.length && !order[q].h; q++);
       if (rec.h && order[q]) joinedNext = order[q].joined;
-      if (rec.el.hasAttribute('data-fc-joined') !== rec.joined) rec.el.toggleAttribute('data-fc-joined', rec.joined);
-      if (rec.el.hasAttribute('data-fc-joined-next') !== joinedNext) rec.el.toggleAttribute('data-fc-joined-next', joinedNext);
-      setVar(rec.el, '--fc-x', rec.col * (colW + GAP) + 'px');
-      setVar(rec.el, '--fc-y', rec.y + shift + 'px');
-      setVar(rec.el, '--fc-h', after - rec.base + 'px');
-      // Still filling: draw the card at the height kept for it, or its place looks like a hole.
-      if (rec.box) setVar(rec.el, '--fc-box', rec.h + 'px'); else if (rec.el.style.getPropertyValue('--fc-box')) rec.el.style.removeProperty('--fc-box');
-      if (rec.el.hasAttribute('data-fc-filling') !== !!rec.box) rec.el.toggleAttribute('data-fc-filling', !!rec.box);
+      draw(rec, rec.col * (colW + GAP), rec.y + shift, after - rec.base, rec.joined, joinedNext, rec.box ? rec.h : 0);
     }
     lastShift = shift; lastEnd = end;
     presize(false);
     cellMo.takeRecords(); // our own style writes
   }
+  // Writes only what differs from what this cell already has.
+  function draw(rec, x, y, h, joined, joinedNext, box) {
+    var el = rec.el, d = rec.drawn;
+    if (!d) {
+      d = rec.drawn = {};
+      d.joined = el.hasAttribute('data-fc-joined'); d.joinedNext = el.hasAttribute('data-fc-joined-next');
+      d.box = el.hasAttribute('data-fc-filling') ? -1 : 0;
+    }
+    if (d.joined !== joined) el.toggleAttribute('data-fc-joined', d.joined = joined);
+    if (d.joinedNext !== joinedNext) el.toggleAttribute('data-fc-joined-next', d.joinedNext = joinedNext);
+    if (d.x !== x) el.style.setProperty('--fc-x', (d.x = x) + 'px');
+    if (d.y !== y) el.style.setProperty('--fc-y', (d.y = y) + 'px');
+    if (d.h !== h) el.style.setProperty('--fc-h', (d.h = h) + 'px');
+    // Still filling: draw the card at the height kept for it, or its place looks like a hole.
+    if (d.box !== box) {
+      if (box) el.style.setProperty('--fc-box', box + 'px'); else el.style.removeProperty('--fc-box');
+      el.toggleAttribute('data-fc-filling', !!box);
+      d.box = box;
+    }
+  }
   // X measures a cell the moment it mounts, before any observer of ours runs, and
   // moves the scroll by the difference to the height it remembers. So the known cells
   // just outside the mounted slice get their wrapper height from a style rule keyed by
   // the offset X will give them. Writing a stylesheet restyles the page, so it covers
-  // extra cells and is written again only when a needed rule is missing or changed.
+  // extra cells and is written again only when a needed rule is missing or changed: only on
+  // the side the reader scrolls to, so a scroll through new posts writes nothing. Not at
+  // scrollend: that comes after every wheel notch. Below, X mounts and drops
+  // the last cells at once: cells never near the screen (not pinned) are no reason to write.
   var sized = new Map(); // offset -> height, as written
   function sizeAt(i) {
     return (i + 1 < order.length ? order[i + 1].base : lastEnd) - order[i].base;
   }
+  var dir = 1, lastY = 0;
+  window.addEventListener('scroll', function (e) { // capture: before X mounts cells for it
+    if (e.target !== document || !live.length) return;
+    var y = window.scrollY, d = y < lastY ? -1 : y > lastY ? 1 : dir;
+    lastY = y;
+    if (d !== dir) { dir = d; presize(false); }
+  }, { capture: true, passive: true });
   function presize(all) {
     var a = order.indexOf(live[0]), b = order.indexOf(live[live.length - 1]), i, ok = !all;
     for (i = Math.max(0, a - 25); ok && i < Math.min(order.length, b + 26); i++) {
-      if (i < a || i > b) ok = sized.get(order[i].base + lastShift) === sizeAt(i);
+      if (i < a ? dir < 0 : i > b && dir > 0 && order[i].pinned) ok = sized.get(order[i].base + lastShift) === sizeAt(i);
     }
     if (ok) return;
     sized = new Map();
@@ -363,16 +445,18 @@
   var soon = 0;
   function relayoutSoon(at) {
     if (soon) return;
-    soon = setTimeout(function () { soon = 0; relayout(); }, Math.max(50, at - Date.now()));
+    soon = setTimeout(function () { soon = 0; relayout(); }, Math.max(50, at - Date.now() + 2));
   }
-  // Column count / width from the real space. Returns with cols = 1 for X's own layout.
+  // Column count / width from the real space, cols = 1 for X's own layout. Returns whether they changed.
   function measure() {
     if (!host) return;
     var n = colCount();
     GAP = viewWidth() < 600 || matchMedia('(pointer: coarse)').matches ? 4 : 10;
     var root = document.documentElement;
     var w = n > 1 ? Math.floor((host.clientWidth - (n - 1) * GAP) / n) : 0;
-    if (n === cols && w === colW) return;
+    // Cards narrower than 320px inside (a card in columns has a 1px border on each side).
+    root.classList.toggle('fc-narrow', (n > 1 ? w - 2 : host.clientWidth) < 320);
+    if (n === cols && w === colW) return false;
     for (var i = 0; i < order.length; i++) {
       order[i].hold = 0; // heights change with the width
       if (n !== pinnedCols) order[i].pinned = false;
@@ -381,7 +465,8 @@
     root.classList.toggle('fc-multi', n > 1);
     root.setAttribute('data-fc-cols', String(n));
     setVar(root, '--fc-w', w + 'px');
-    relayout();
+    relayout(true);
+    return true;
   }
   function mount(list) {
     if (host === list) return;
@@ -394,11 +479,12 @@
     }
     // Mutation and resize callbacks run before the next paint, so a new or resized
     // cell is never drawn in the wrong place.
-    cellMo = new MutationObserver(relayout);
-    cellMo.observe(host, { childList: true });
-    sizeRo = new ResizeObserver(function () { measure(); relayout(); });
+    cellMo = new MutationObserver(onCells);
+    cellMo.observe(host, { childList: true, subtree: true });
+    sizeRo = new ResizeObserver(onSizes);
     sizeRo.observe(host);
     watched = new WeakSet();
+    touched = new Set(host.children); offsets = new WeakMap(); listNew = true; hostW = -1;
     cols = 0; colW = 0;
     measure();
   }
@@ -413,6 +499,7 @@
       s.removeProperty('--fc-x'); s.removeProperty('--fc-y'); s.removeProperty('--fc-h'); s.removeProperty('--fc-box');
       host.children[i].removeAttribute('data-fc-filling');
     }
+    live.forEach(function (r) { r.drawn = null; });
     host.removeAttribute('data-fc-host');
     wide.forEach(function (p) { p.removeAttribute('data-fc-wide'); });
     wide = []; host = null; cols = 0; colW = 0; live = [];
@@ -423,12 +510,16 @@
   // Quote marks outside the grid (post pages, profiles, one column).
   function tagPage() {
     if (host && cols > 1) return;
-    if (host) for (var i = 0; i < host.children.length; i++) tagCell(host.children[i]);
+    if (host) { touched.forEach(tagCell); touched.clear(); }
     else tagPosts(document);
   }
   var tagSoon = 0;
-  function onPageChange() {
-    sync();
+  function onPageChange(records) {
+    // Only X's list or its posts changed: the grid's own observer has it.
+    var inList = !!records && !!host && host.isConnected;
+    for (var i = 0; inList && i < records.length; i++) inList = host.contains(records[i].target);
+    if (inList && cols > 1) return;
+    if (!inList) sync();
     if (!tagSoon) tagSoon = requestAnimationFrame(function () { tagSoon = 0; tagPage(); });
   }
   var lastComposer = null;

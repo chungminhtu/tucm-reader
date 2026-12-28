@@ -64,6 +64,11 @@ html.fc-home [data-fc-wide] {
   max-width: none !important;
 }
 
+/* Not inherited: else a moved card restyles every element of its post. */
+@property --fc-x { syntax: '*'; inherits: false; }
+@property --fc-y { syntax: '*'; inherits: false; }
+@property --fc-h { syntax: '*'; inherits: false; }
+
 /* Columns. X's inline translateY stays untouched but is overridden here; the script
    sets the variables on each cell. The wrapper height drives X's virtualizer. */
 html.fc-multi [data-testid="primaryColumn"] [data-testid="cellInnerDiv"] {
@@ -253,20 +258,17 @@ html.fc-home [data-fc-hdr] {
 }
 
 /* Quote with condensed media: X lays it out as a row [testCondensedMedia thumb | text]
-   sized for its ~550px column. In a narrow card that squeezes the text: stack it. */
-html.fc-home [data-fc-card] > div {
-  container-type: inline-size;
+   sized for its ~550px column. In a narrow card that squeezes the text: stack it.
+   fc-narrow comes from the script, which knows the card width: a container query made
+   the browser style every new post twice. */
+html.fc-home.fc-narrow [data-fc-condensed] {
+  flex-direction: column !important;
 }
-@container (max-width: 319px) {
-  html.fc-home [data-fc-condensed] {
-    flex-direction: column !important;
-  }
-  html.fc-home [data-fc-condensed] > * {
-    width: 100% !important;
-    flex-basis: auto !important;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
-  }
+html.fc-home.fc-narrow [data-fc-condensed] > * {
+  width: 100% !important;
+  flex-basis: auto !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
 }
 
 /* No browser pull-to-refresh / scroll chaining on any X page (grid and normal

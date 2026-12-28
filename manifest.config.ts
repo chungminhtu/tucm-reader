@@ -41,7 +41,7 @@ export default defineManifest({
     // X's strict CSP: masonry columns on X's own live posts.
     js: ['public/x-masonry.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
-    run_at: 'document_idle',
+    run_at: 'document_start', // settings are read before X draws, so the first posts come as a grid
     all_frames: true,
   }, {
     // Shared Aa panel (public/x-panel.js), same isolated world, after x-masonry.js.
