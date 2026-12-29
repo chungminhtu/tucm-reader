@@ -6,7 +6,7 @@ Mục tiêu: không bao giờ tuyên bố “đã sửa” khi chưa build thậ
 - Mỗi thay đổi code:
   1. Tăng `version` trong `package.json`.
   2. `npm run build` và `python3 userscript/build.py`.
-  3. Chạy đủ suite: `run-adblock`, `run-masonry-mobile`, `run-masonry-devices`, `run-fonts`, `run-frame`, `run-dialog-speed`, `run-grid-gaps`, `run-autoupdate`.
+  3. Chạy đủ suite: `run-adblock`, `run-masonry-mobile`, `run-masonry-devices`, `run-fonts`, `run-frame`, `run-dialog-speed`, `run-grid-gaps`, `run-userscript-update`, `run-autoupdate`.
   4. Commit đúng file đã sửa, push, rồi `node scripts/deploy.mjs`.
 - Không sửa test/fixture để “làm cho pass” thay vì sửa lỗi thật; nếu phải sửa fixture, ghi rõ lý do trong `HANDOFF.md`.
 - Test fixture (`test/x-fixture.html`) KHÔNG phải x.com thật: kết luận về hành vi thật phải ghi rõ “chưa kiểm chứng trên x.com thật” khi không có profile đăng nhập.

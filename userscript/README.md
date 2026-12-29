@@ -10,7 +10,7 @@ Từ gốc repo:
 python3 userscript/build.py
 ```
 
-Ra file: `userscript/dist/x-masonry.user.js` (ghép `public/x-adblock.js` + shim + `src/content/x.css` + `public/x-masonry.js` + `public/x-panel.js`, không sửa nội dung file dùng chung).
+Ra file: `userscript/dist/x-masonry.user.js` (ghép `public/x-adblock.js` + shim + `src/content/x.css` + `public/x-masonry.js` + `public/x-panel.js` + `userscript/update.js`, không sửa nội dung file dùng chung).
 
 Phông của bảng Aa nằm sẵn trong script (`userscript/fonts.json`). Đổi danh sách phông thì chạy lại `python3 userscript/fetch-fonts.py` rồi build.
 
@@ -19,7 +19,12 @@ Phông của bảng Aa nằm sẵn trong script (`userscript/fonts.json`). Đổ
 ```
 node test/run-masonry-mobile.mjs
 node test/run-masonry-devices.mjs
+node test/run-userscript-update.mjs
 ```
+
+## Tự cập nhật
+
+Từ 1.2.89, mỗi lần mở x.com script hỏi bản phát hành mới nhất trên GitHub, lưu bản mới và tự tải lại trang một lần nếu trang chưa được dùng; đang đọc thì lần tải lại sau mới chạy bản mới. Không cần Tampermonkey. Bản cũ hơn 1.2.89 phải cài lại một lần. Trình duyệt không cho chạy mã đã lưu thì nút Aa hiện chấm đỏ và nút cài bản mới.
 
 ## Cài đặt
 

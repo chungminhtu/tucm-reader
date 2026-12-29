@@ -2,7 +2,7 @@
 # Stop hook: chạy build thật + suite test thật trước khi agent được dừng.
 # Exit 0 = cho dừng; exit 2 = chặn dừng và báo lỗi vào stderr.
 # Bỏ qua kiểm tra file chưa commit khi VERIFY_ALLOW_DIRTY=1.
-# VERIFY_FULL=1: luôn chạy cả 8 suite (kể cả run-autoupdate).
+# VERIFY_FULL=1: luôn chạy cả 9 suite (kể cả run-autoupdate).
 # VERIFY_BASE=<ref>: đổi mốc diff để thử (mặc định HEAD~1).
 # Chỉ chạy test suite khi diff đụng code (public/, src/, userscript/,
 # manifest.config.ts, package.json); còn lại chỉ build + kiểm version.
@@ -90,7 +90,7 @@ fi
 if [ "$FULL" != 1 ] && [ -n "$BASE" ] && git diff --name-only "$BASE" -- public/x-update.js src/background.ts manifest.config.ts public/update.js src/content/x-update.js | grep -q .; then
   FULL=1
 fi
-SUITES="run-adblock run-masonry-mobile run-masonry-devices run-fonts run-frame run-dialog-speed run-grid-gaps"
+SUITES="run-adblock run-masonry-mobile run-masonry-devices run-fonts run-frame run-dialog-speed run-grid-gaps run-userscript-update"
 [ "$FULL" = 1 ] && SUITES="$SUITES run-autoupdate"
 
 for t in $SUITES; do
@@ -105,5 +105,5 @@ done
 restore_us
 restore_ready
 if [ -n "$HEAD_HASH" ] && [ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]; then printf '%s' "$HEAD_HASH" > "$PASS_MARK"; fi
-if [ "$FULL" = 1 ]; then echo "VERIFY PASS: 2 bản build + 8 suite thật (có autoupdate); log ở $LOG" >&2; else echo "VERIFY PASS: 2 bản build + 7 suite thật (bỏ autoupdate vì diff không đụng updater); log ở $LOG" >&2; fi
+if [ "$FULL" = 1 ]; then echo "VERIFY PASS: 2 bản build + 9 suite thật (có autoupdate); log ở $LOG" >&2; else echo "VERIFY PASS: 2 bản build + 8 suite thật (bỏ autoupdate vì diff không đụng updater); log ở $LOG" >&2; fi
 exit 0

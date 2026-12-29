@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Ghép userscript Tampermonkey: public/x-adblock.js + shim + x.css + x-masonry.js + public/x-panel.js + public/x-dialog.js.
+"""Ghép userscript Tampermonkey: public/x-adblock.js + shim + x.css + x-masonry.js + public/x-panel.js + public/x-dialog.js,
+tất cả trong app(); userscript/update.js chọn chạy app() này hay bản mới hơn đã lưu.
 Chạy từ thư mục gốc repo: python3 userscript/build.py"""
 import json, os, re, time
 # Tampermonkey tự cập nhật từ bản phát hành mới nhất trên GitHub: chạy trên mọi máy, không cần NetBird (owner, 2026-12-29)
 U = 'https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js'
 rd = lambda p: open(p, encoding='utf-8').read()
 
-ads = rd('public/x-adblock.js')
-
 body = f"""(() => {{
   'use strict';
   const SCRIPT_VERSION = {json.dumps(json.loads(rd('package.json'))['version'])}, SCRIPT_URL = {json.dumps(U)};
+  function app() {{
+{rd('public/x-adblock.js')}
   const FONTS_CSS = {json.dumps(json.loads(rd('userscript/fonts.json')))};
 {rd('userscript/shim.js')}
   const XCSS = {json.dumps(rd('src/content/x.css'))};
@@ -25,6 +26,8 @@ body = f"""(() => {{
   else startMasonry();
 {rd('public/x-panel.js')}
 {rd('public/x-dialog.js')}
+  }}
+{rd('userscript/update.js')}
 }})();
 """
 hdr = f"""// ==UserScript==
@@ -46,7 +49,7 @@ hdr = f"""// ==UserScript==
 // @updateURL    {U}
 // ==/UserScript==
 """
-out = hdr + ads + body
+out = hdr + body
 hd, rest = out.split('// ==/UserScript==\n', 1)
 rest = re.sub(r'[^\x00-\x7F]', lambda c: '\\u%04x' % ord(c.group()) if ord(c.group()) < 0x10000 else '\\u%04x\\u%04x' % (0xD800 + ((ord(c.group()) - 0x10000) >> 10), 0xDC00 + ((ord(c.group()) - 0x10000) & 0x3FF)), rest)
 out = hd + '// ==/UserScript==\n' + rest

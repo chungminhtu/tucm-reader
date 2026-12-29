@@ -1,9 +1,10 @@
 // Releases the build in dist/ after the tests passed: links the zip on the download server
 // publishes the public GitHub release (fixed links: releases/latest/download/tucm-reader.zip
-// and x-masonry.user.js), and writes dist/ready.json, which makes the extensions loaded from
-// dist/ update themselves; then sends the build to the Air's copy.
+// and x-masonry.user.js; latest.js and x-masonry.update.js feed userscript/update.js), and
+// writes dist/ready.json, which makes the extensions loaded from dist/ update themselves; then sends the build to the Air's copy.
 // Usage, after commit and push: node scripts/deploy.mjs
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +20,7 @@ for (const n of [version, 'latest']) { const l = path.join(served, `tucm-reader-
 
 const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8' }).trim();
 const tag = 'v' + version, repo = 'chungminhtu/tucm-reader';
+const sha256 = (text) => createHash('sha256').update(text).digest('hex'), carry = (text) => `document.currentScript.textContent = ${JSON.stringify(text)};\n`;
 const released = run('gh', 'release', 'list', '-R', repo, '--json', 'tagName', '-q', '.[].tagName').split('\n').includes(tag);
 if (released) console.log(tag, 'is already on GitHub');
 else {
@@ -27,7 +29,12 @@ else {
   run('git', 'merge-base', '--is-ancestor', head, 'origin/main'); // throws when not pushed
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tucm-release-')), asset = path.join(tmp, 'tucm-reader.zip');
   fs.copyFileSync(zip, asset);
-  console.log(run('gh', 'release', 'create', tag, asset, path.join(root, 'userscript/dist/x-masonry.user.js'), '-R', repo, '--target', head, '--latest', '--title', `TUCM Reader ${version}`, '--notes', run('git', 'log', '-1', '--format=%s', '--', 'package.json')));
+  // For userscript/update.js, made from the very file that is uploaded.
+  const userscript = path.join(root, 'userscript/dist/x-masonry.user.js'), text = fs.readFileSync(userscript, 'utf8');
+  if (!text.includes(`SCRIPT_VERSION = "${version}"`)) throw new Error(`the userscript is not ${version}: python3 userscript/build.py`);
+  const latest = path.join(tmp, 'latest.js'), update = path.join(tmp, 'x-masonry.update.js');
+  fs.writeFileSync(latest, carry(JSON.stringify({ v: version, sha256: sha256(text) }))); fs.writeFileSync(update, carry(text));
+  console.log(run('gh', 'release', 'create', tag, asset, userscript, latest, update, '-R', repo, '--target', head, '--latest', '--title', `TUCM Reader ${version}`, '--notes', run('git', 'log', '-1', '--format=%s', '--', 'package.json')));
   fs.rmSync(tmp, { recursive: true });
 }
 // Installed userscripts update from this link (userscript/build.py): a release without the file, or not the latest
@@ -42,6 +49,12 @@ for (let tries = 1; ; tries++) {
   if (tries === 10) throw new Error(`${link} gives ${live}, not ${built}`);
   await new Promise((done) => setTimeout(done, 3000));
 }
+// The same for browsers with no script manager: the two files must give exactly that script.
+const files = await Promise.all(['latest.js', 'x-masonry.update.js', 'x-masonry.user.js'].map(async (f) => { const r = await fetch(link.replace('x-masonry.user.js', f), { cache: 'no-store' }); if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r.text(); }));
+const [info, saved] = files.slice(0, 2).map((t) => { const document = { currentScript: {} }; new Function('document', t)(document); return document.currentScript.textContent; });
+const { v, sha256: sum } = JSON.parse(info);
+if (v !== version || saved !== files[2] || sum !== sha256(saved)) throw new Error(`latest.js is ${v} ${sum}, x-masonry.update.js ${sha256(saved)}, x-masonry.user.js ${sha256(files[2])}`);
+console.log('self-update live on GitHub', v);
 fs.writeFileSync(path.join(root, 'dist/ready.json'), JSON.stringify({ version }));
 console.log('released', version);
 

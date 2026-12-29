@@ -22,7 +22,8 @@ Shared files — the ONLY copies. Both targets load them UNCHANGED (no string su
 | `public/x-dialog.js` | click on a post opens X's own post page in a dialog (same-origin frame) |
 | `src/content/x.css` | grid layout |
 
-Userscript-only glue: `userscript/shim.js` (chrome.* → GM_*).
+Userscript-only glue: `userscript/shim.js` (chrome.* → GM_*), `userscript/update.js` (updates itself on refresh, also with no
+script manager; every release must also carry `latest.js` and `x-masonry.update.js`, made by `scripts/deploy.mjs`).
 
 **Every change to any shared file MUST, in the same commit:**
 
@@ -32,6 +33,7 @@ Userscript-only glue: `userscript/shim.js` (chrome.* → GM_*).
    `node test/run-masonry-mobile.mjs`, `node test/run-masonry-devices.mjs`,
    `node test/run-fonts.mjs`, `node test/run-frame.mjs`, `node test/run-dialog-speed.mjs`, `node test/run-grid-gaps.mjs`,
    `node test/run-panel-outside.mjs`, `node test/run-media-viewer.mjs`,
+   `node test/run-userscript-update.mjs`,
    `node test/run-autoupdate.mjs` (5 minutes, real one-minute alarm; run it in parallel).
    When X itself is involved, also `node test/live-x.mjs` (real x.com, READ-ONLY, logged-in
    test profile `~/.cache/tucm-x-profile`; never click X controls or post).
