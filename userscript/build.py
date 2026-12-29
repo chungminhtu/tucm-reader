@@ -10,6 +10,7 @@ ads = rd('public/x-adblock.js')
 
 body = f"""(() => {{
   'use strict';
+  const FONTS_CSS = {json.dumps(json.loads(rd('userscript/fonts.json')))};
 {rd('userscript/shim.js')}
   const XCSS = {json.dumps(rd('src/content/x.css'))};
   function startMasonry() {{
@@ -30,7 +31,7 @@ hdr = f"""// ==UserScript==
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
 // @version      {time.strftime('%Y.%m%d.%H%M')}
-// @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
+// @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). The panel's fonts are inside the script.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
 // @run-at       document-start

@@ -12,6 +12,8 @@ python3 userscript/build.py
 
 Ra file: `userscript/dist/x-masonry.user.js` (ghép `public/x-adblock.js` + shim + `src/content/x.css` + `public/x-masonry.js` + `public/x-panel.js`, không sửa nội dung file dùng chung).
 
+Phông của bảng Aa nằm sẵn trong script (`userscript/fonts.json`). Đổi danh sách phông thì chạy lại `python3 userscript/fetch-fonts.py` rồi build.
+
 ## Kiểm thử
 
 ```

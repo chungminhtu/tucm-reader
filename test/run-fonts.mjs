@@ -39,6 +39,25 @@ const checks = {}, info = {};
 }
 
 
+// 1a) A browser that gives the script no GM_ function at all, and no way to Google: every font still loads.
+{
+  const browser = await launch();
+  const { page, close } = await open(browser, out, { viewport: { width: 1280, height: 900 } }, "for (const k of ['GM_xmlhttpRequest', 'GM_getValue', 'GM_setValue', 'GM_registerMenuCommand', 'GM']) { try { delete window[k]; } catch (_) {} Object.defineProperty(window, k, { get: () => undefined, set() {} }); }");
+  const asked = []; await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => { asked.push(r.request().url()); return r.abort(); });
+  await page.click('#xab-fab');
+  const bad = [];
+  for (const f of [...FONTS, 'Bookerly']) {
+    const real = f === 'Bookerly' ? 'Literata' : f;
+    await page.selectOption('#xab-font', f);
+    await page.waitForFunction((f) => [...document.fonts].filter((x) => x.family.replace(/["']/g, '') === f && x.status === 'loaded').length === 3, real, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(100);
+    const s = await page.evaluate(() => ({ text: document.getElementById('xab-font-status').textContent, gm: typeof GM_xmlhttpRequest, fam: getComputedStyle(document.querySelector('[data-testid="tweetText"]')).fontFamily }));
+    if (/Lỗi|error/i.test(s.text) || s.gm !== 'undefined' || !s.fam.includes(f)) bad.push([f, s]);
+  }
+  info.noGM = bad; checks.fontsWithoutGM = bad.length === 0 && asked.length === 0;
+  info.videoNoGM = await close(); await browser.close();
+}
+
 // 1b) Userscript panel builds once: open/close 3 times, one menu command, one fab/panel,
 //     and a value changed in storage while closed shows on reopen.
 {

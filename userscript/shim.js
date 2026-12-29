@@ -31,6 +31,10 @@ const chrome = (() => {
   // FETCH_FONT_CSS: Google Fonts CSS -> woff2 inlined as data: URIs (x.com CSP font-src allows data:).
   // Only latin, latin-ext and vietnamese subsets are kept (keeps Vietnamese diacritics, small size).
   async function fontCss(fontUrl) {
+    // Every font of the Aa panel is inside the script (userscript/fonts.json, FONTS_CSS from build.py): some browsers
+    // run a userscript with no GM_xmlhttpRequest, and x.com's CSP blocks a plain fetch. Only another font is downloaded.
+    const own = FONTS_CSS[new URL(fontUrl).searchParams.get('family').split(':')[0]];
+    if (own) return own;
     const cached = sget(FONT_CACHE + fontUrl);
     if (cached) return cached;
     const css = await gm(fontUrl, 'text', { 'User-Agent': FONT_UA });
