@@ -2,7 +2,8 @@
 """Ghép userscript Tampermonkey: public/x-adblock.js + shim + x.css + x-masonry.js + public/x-panel.js + public/x-dialog.js.
 Chạy từ thư mục gốc repo: python3 userscript/build.py"""
 import json, os, re, time
-U = 'http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js'
+# Tampermonkey tự cập nhật từ bản phát hành mới nhất trên GitHub: chạy trên mọi máy, không cần NetBird (owner, 2026-12-29)
+U = 'https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js'
 rd = lambda p: open(p, encoding='utf-8').read()
 
 ads = rd('public/x-adblock.js')

@@ -21,5 +21,6 @@ node test/run-masonry-devices.mjs
 
 ## Cài đặt
 
+- Mọi máy: https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js (script tự cập nhật từ link này mỗi khi có bản phát hành mới)
 - NetBird: http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
 - LAN: http://<IP>:7446/x-masonry.user.js (IP: `ipconfig getifaddr en0`)

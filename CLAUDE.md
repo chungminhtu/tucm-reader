@@ -9,7 +9,8 @@ the X code. It ships the SAME code to two targets:
 2. **Tampermonkey userscript** for phones/Edge mobile (`python3 userscript/build.py`
    → `userscript/dist/x-masonry.user.js`, served at
    NetBird `http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js` and
-   LAN `http://<IP>:7446/x-masonry.user.js`, IP = `ipconfig getifaddr en0`; DHCP changes it).
+   LAN `http://<IP>:7446/x-masonry.user.js`; installed copies update themselves from the GitHub release
+   (`@updateURL` = `releases/latest/download/x-masonry.user.js`, owner 2026-12-29: every release must carry that file). IP = `ipconfig getifaddr en0`; DHCP changes it).
 
 Shared files — the ONLY copies. Both targets load them UNCHANGED (no string surgery):
 

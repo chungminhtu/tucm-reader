@@ -19,7 +19,8 @@ for (const n of [version, 'latest']) { const l = path.join(served, `tucm-reader-
 
 const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8' }).trim();
 const tag = 'v' + version, repo = 'chungminhtu/tucm-reader';
-if (run('gh', 'release', 'list', '-R', repo, '--json', 'tagName', '-q', '.[].tagName').split('\n').includes(tag)) console.log(tag, 'is already on GitHub');
+const released = run('gh', 'release', 'list', '-R', repo, '--json', 'tagName', '-q', '.[].tagName').split('\n').includes(tag);
+if (released) console.log(tag, 'is already on GitHub');
 else {
   const head = run('git', 'rev-parse', 'HEAD');
   run('git', 'fetch', '-q', 'origin', 'main');
@@ -28,6 +29,18 @@ else {
   fs.copyFileSync(zip, asset);
   console.log(run('gh', 'release', 'create', tag, asset, path.join(root, 'userscript/dist/x-masonry.user.js'), '-R', repo, '--target', head, '--latest', '--title', `TUCM Reader ${version}`, '--notes', run('git', 'log', '-1', '--format=%s', '--', 'package.json')));
   fs.rmSync(tmp, { recursive: true });
+}
+// Installed userscripts update from this link (userscript/build.py): a release without the file, or not the latest
+// one, would leave every phone on its old version with no sign of it.
+const link = `https://github.com/${repo}/releases/latest/download/x-masonry.user.js`;
+const scriptVersion = (text) => /@version\s+(\S+)/.exec(text)?.[1];
+const built = scriptVersion(fs.readFileSync(path.join(root, 'userscript/dist/x-masonry.user.js'), 'utf8'));
+for (let tries = 1; ; tries++) {
+  const r = await fetch(link, { cache: 'no-store' }), live = r.ok ? scriptVersion(await r.text()) : `HTTP ${r.status}`;
+  // run again after a rebuild, the release keeps the file it was made with: its build time is another
+  if (live === built || (released && r.ok && live)) { console.log('userscript update live on GitHub', live); break; }
+  if (tries === 10) throw new Error(`${link} gives ${live}, not ${built}`);
+  await new Promise((done) => setTimeout(done, 3000));
 }
 fs.writeFileSync(path.join(root, 'dist/ready.json'), JSON.stringify({ version }));
 console.log('released', version);

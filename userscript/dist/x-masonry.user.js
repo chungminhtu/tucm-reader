@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1228.2157
+// @version      2026.1229.2205
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). Network: Google Fonts only.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -13,8 +13,8 @@
 // @grant        GM_registerMenuCommand
 // @connect      fonts.googleapis.com
 // @connect      fonts.gstatic.com
-// @downloadURL  http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
-// @updateURL    http://minhtu-m5max-64gb.netbird.selfhosted:7445/x-masonry.user.js
+// @downloadURL  https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js
+// @updateURL    https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js
 // ==/UserScript==
 /* public/x-adblock.js \u2014 shared X ad hider (extension + userscript) */
 (function () {
