@@ -109,7 +109,8 @@ const chrome = (() => {
     },
     runtime: {
       lastError: undefined,
-      getManifest: () => ({ version: 'userscript' }),
+      // version stays the mark x-dialog.js knows the userscript by; the rest is the Aa panel's last row.
+      getManifest: () => ({ version: 'userscript', version_name: SCRIPT_VERSION, install_url: SCRIPT_URL }),
       sendMessage(msg, cb) {
         const done = (r) => { try { cb && cb(r); } catch (_) {} };
         // Font load result is kept for the Aa panel status line (evidence on phones, no console there).

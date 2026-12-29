@@ -10,6 +10,7 @@ ads = rd('public/x-adblock.js')
 
 body = f"""(() => {{
   'use strict';
+  const SCRIPT_VERSION = {json.dumps(json.loads(rd('package.json'))['version'])}, SCRIPT_URL = {json.dumps(U)};
   const FONTS_CSS = {json.dumps(json.loads(rd('userscript/fonts.json')))};
 {rd('userscript/shim.js')}
   const XCSS = {json.dumps(rd('src/content/x.css'))};

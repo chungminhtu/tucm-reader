@@ -117,6 +117,10 @@ const checks = {}, info = {};
   checks.panel = /Geologica/.test(afterPanel.fam) && afterPanel.size === '20px' && afterPanel.weight === '700' && afterPanel.lh === '36px' && afterPanel.ls === '1.2px'
     && /Geologica/.test(afterReload.fam) && afterReload.size === '20px' && afterReload.weight === '700' && afterReload.lh === '36px' && afterReload.ls === '1.2px';
 
+  // The extension updates itself: its panel shows the version and no link to the script.
+  const last = await page.evaluate(() => ({ version: document.getElementById('xab-version').textContent, link: !!document.getElementById('xab-update') }));
+  info.extVersion = last; checks.extVersion = last.version === 'v' + JSON.parse(fs.readFileSync(path.join(dist, 'manifest.json'), 'utf8')).version && !last.link;
+
   const bad = [];
   for (const f of FONTS) {
     await set({ fontFamily: f });

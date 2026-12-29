@@ -8,8 +8,8 @@
   const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto', xDialogWidth: 900 };
   const vi = /^vi/i.test((document.documentElement && document.documentElement.lang) || navigator.language || '');
   const T = vi
-    ? { font: 'Phông chữ', sys: 'Mặc định của X', size: 'Cỡ chữ', weight: 'Độ đậm', lh: 'Giãn dòng', ls: 'Giãn chữ', dw: 'Độ rộng bài mở', cols: 'Số cột', mobile: 'Điện thoại', tablet: 'Máy tính bảng', desktop: 'Máy tính', now: 'đang dùng', auto: 'Tự động', close: 'Đóng', title: 'Cài đặt chữ' }
-    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', ls: 'Letter spacing', dw: 'Open post width', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', title: 'Text settings' };
+    ? { font: 'Phông chữ', sys: 'Mặc định của X', size: 'Cỡ chữ', weight: 'Độ đậm', lh: 'Giãn dòng', ls: 'Giãn chữ', dw: 'Độ rộng bài mở', cols: 'Số cột', mobile: 'Điện thoại', tablet: 'Máy tính bảng', desktop: 'Máy tính', now: 'đang dùng', auto: 'Tự động', close: 'Đóng', update: 'Cập nhật script', title: 'Cài đặt chữ' }
+    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', ls: 'Letter spacing', dw: 'Open post width', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', update: 'Update script', title: 'Text settings' };
   function bucket() {
     const w = window.innerWidth;
     if (w < 600) return 'mobile';
@@ -75,7 +75,20 @@
     const markBucket = () => { const b = bucket(); colRows.forEach((r) => { r.tag.textContent = r.b === b ? ' · ' + T.now : ''; }); };
     markBucket();
     const close = el('button', { textContent: T.close, type: 'button' });
-    close.style.cssText = 'margin-top:4px;padding:4px 10px;border-radius:999px;border:1px solid #536471;background:transparent;color:#fff';
+    const pill = 'padding:4px 10px;border-radius:999px;border:1px solid #536471;background:transparent;color:#fff';
+    close.style.cssText = pill;
+    // The running version, and in the userscript a link that installs the newest one: a browser may run the
+    // script without ever updating it (owner, 2026-12-30). The extension updates itself, so it gets no link.
+    const about = chrome.runtime.getManifest();
+    const version = el('span', { id: 'xab-version', textContent: 'v' + (about.version_name || about.version) });
+    version.style.cssText = 'margin-left:auto;font:12px system-ui,sans-serif;color:#8b98a5;white-space:nowrap';
+    const foot = el('div', {}, [close, version]);
+    foot.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px';
+    if (about.install_url) {
+      const update = el('a', { id: 'xab-update', textContent: T.update, href: about.install_url, target: '_blank', rel: 'noopener' });
+      update.style.cssText = pill + ';font:13px system-ui,sans-serif;text-decoration:none;white-space:nowrap';
+      foot.appendChild(update);
+    }
     const fst = el('div', { id: 'xab-font-status' });
     fst.style.cssText = 'font:11px system-ui,sans-serif;color:#8b98a5;margin:2px 0 4px;word-break:break-word';
     const showStatus = () => {
@@ -118,7 +131,7 @@
     }, true);
     // A click inside the same-origin post dialog iframe never reaches this window.
     window.addEventListener('blur', () => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') panel.style.display = 'none'; });
-    panel.append(row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), row(T.ls, ls, lsV), row(T.dw, dw, dwV), ...colRows.map((r) => r.row), close);
+    panel.append(row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), row(T.ls, ls, lsV), row(T.dw, dw, dwV), ...colRows.map((r) => r.row), foot);
     let bar = document.getElementById('fc-fabbar');
     if (!bar) { bar = el('div', { id: 'fc-fabbar' }); document.body.insertBefore(bar, document.body.firstChild); }
     fab.setAttribute('aria-label', T.title);
