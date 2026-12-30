@@ -2,6 +2,7 @@ import './style.css'
 import type { FeatureKey, FeatureToggles, FontSettings } from '../shared/types'
 import { DEFAULT_SETTINGS, FONTS } from '../shared/constants'
 import { normalizeSettings, parseHostname, sanitizeDomains, isDomainAllowed } from '../shared/utils'
+import { isOwnSite, sitePattern } from '../shared/sites'
 
 const FEATURE_INFO: Array<{ key: FeatureKey; label: string; description?: string }> = [
   { key: 'typography', label: 'Typography override', description: 'Apply custom font, size, weight, line height, and spacing' },
@@ -208,17 +209,27 @@ async function initPopup() {
 
   const currentHost = parseHostname(activeTab?.url) ?? parseHostname(activeTab?.pendingUrl)
   const domainAllowed = currentHost ? isDomainAllowed(currentHost, settings.allowedDomains) : false
+  // Chrome's permission for each site on the list. X has its own scripts and needs none.
+  const missing = new Set<string>()
+  for (const d of settings.allowedDomains) {
+    if (isOwnSite(d)) continue
+    if (!(await chrome.permissions.contains({ origins: [sitePattern(d)] }).catch(() => false))) missing.add(d)
+  }
+  const needsGrant = !!currentHost && domainAllowed && missing.has(currentHost)
   const domainDisplay = currentHost ?? 'No site detected'
-  const allowButtonLabel = !currentHost ? 'Unavailable' : domainAllowed ? 'Site allowed' : 'Allow this site'
-  const allowButtonDisabled = !currentHost || domainAllowed
+  const allowButtonLabel = !currentHost ? 'Unavailable' : needsGrant ? 'Grant access' : domainAllowed ? 'Site allowed' : 'Allow this site'
+  const allowButtonDisabled = !currentHost || (domainAllowed && !needsGrant)
   const allowStatusText = !currentHost
     ? 'Switch to a website tab and reopen the popup to allow it.'
-    : domainAllowed
-      ? 'Typography applies automatically on this site.'
-      : 'Add this site so typography loads here.'
+    : needsGrant
+      ? 'On the list, but Chrome has no access to this site yet.'
+      : domainAllowed
+        ? 'Typography applies automatically on this site.'
+        : 'Add this site so typography loads here.'
 
-  const statusIcon = domainAllowed ? '✓' : currentHost ? '+' : '⚠'
-  const statusClass = domainAllowed ? 'status-allowed' : currentHost ? 'status-pending' : 'status-unavailable'
+  const siteReady = domainAllowed && !needsGrant
+  const statusIcon = siteReady ? '✓' : currentHost ? '+' : '⚠'
+  const statusClass = siteReady ? 'status-allowed' : currentHost ? 'status-pending' : 'status-unavailable'
 
   const allowedDomainsHtml = settings.allowedDomains.length > 0 ? `
     <section class="allowed-domains-section">
@@ -229,8 +240,9 @@ async function initPopup() {
       <div class="allowed-domains-list">
         ${settings.allowedDomains.map(domain => `
           <div class="allowed-domain-item">
-            <span class="domain-icon">✓</span>
+            <span class="domain-icon">${missing.has(domain) ? '!' : '✓'}</span>
             <span class="allowed-domain-name" title="${domain}">${domain}</span>
+            ${missing.has(domain) ? `<button type="button" class="allow-site-btn grant-domain-btn" data-grant-domain="${domain}" title="Give Chrome access to ${domain}">Grant access</button>` : ''}
             <button type="button" class="remove-domain-btn" data-remove-domain="${domain}" title="Remove ${domain}">×</button>
           </div>
         `).join('')}
@@ -298,20 +310,33 @@ async function initPopup() {
     chrome.tabs.create({ url: chrome.runtime.getURL('update.html') })
   })
 
+  // The permission request is the first thing a click does (Chrome wants it inside the click). The site is
+  // saved at once, so a refused or closed prompt leaves it on the list with a Grant access button.
   const allowDomainButton = document.getElementById('allow-domain-btn') as HTMLButtonElement | null
-  if (allowDomainButton && currentHost && !domainAllowed) {
+  if (allowDomainButton && currentHost && (!domainAllowed || needsGrant)) {
     allowDomainButton.addEventListener('click', async () => {
+      const asked = isOwnSite(currentHost) ? Promise.resolve(true) : chrome.permissions.request({ origins: [sitePattern(currentHost)] }).catch(() => false)
       if (!isDomainAllowed(currentHost, settings.allowedDomains)) {
         settings.allowedDomains.push(currentHost)
         await updateSettings(settings)
-        location.reload() // Reload popup to show new domain in list
       }
+      await asked
+      location.reload() // Reload popup to show the site in the list
     })
   }
 
   // Handle removing individual domains
   document.addEventListener('click', async (event) => {
     const target = event.target as HTMLElement
+
+    const grantBtn = target.closest('.grant-domain-btn') as HTMLButtonElement
+    if (grantBtn) {
+      const domain = grantBtn.getAttribute('data-grant-domain')
+      if (!domain) return
+      await chrome.permissions.request({ origins: [sitePattern(domain)] }).catch(() => false)
+      location.reload()
+      return
+    }
 
     const removeBtn = target.closest('.remove-domain-btn') as HTMLButtonElement
     if (removeBtn) {

@@ -90,7 +90,7 @@ fi
 if [ "$FULL" != 1 ] && [ -n "$BASE" ] && git diff --name-only "$BASE" -- public/x-update.js src/background.ts manifest.config.ts public/update.js src/content/x-update.js | grep -q .; then
   FULL=1
 fi
-SUITES="run-adblock run-masonry-mobile run-masonry-devices run-fonts run-frame run-dialog-speed run-grid-gaps run-userscript-update"
+SUITES="run-adblock run-masonry-mobile run-masonry-devices run-fonts run-frame run-dialog-speed run-grid-gaps run-userscript-update run-sites"
 [ "$FULL" = 1 ] && SUITES="$SUITES run-autoupdate"
 
 for t in $SUITES; do

@@ -1,3 +1,6 @@
+import mainScript from './content/main.ts?script&iife'
+import { siteHosts, sitePattern } from './shared/sites'
+
 // Background service worker - fetches Google Fonts CSS and converts font URLs to data URIs to bypass CSP
 
 // Google puts the Latin blocks last, so drop the scripts we do not read instead of
@@ -114,3 +117,49 @@ async function startAutoUpdate(): Promise<void> {
 
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'update') checkUpdate(); });
 startAutoUpdate();
+
+
+// Allowed sites. src/content/main.ts is no static content script: it is registered only for the sites on the
+// owner's list (allowedDomains) that Chrome has been given permission for, and the permission of a site that left
+// the list is taken back. Run at every start of this worker: a reload or an update can drop a registration,
+// and the file name of the script changes with every build.
+const SITES = 'tucm-sites';
+let syncing: Promise<void> = Promise.resolve();
+
+async function syncSitesNow(): Promise<void> {
+  const { allowedDomains } = await chrome.storage.local.get({ allowedDomains: [] });
+  const wanted = siteHosts(allowedDomains).map(sitePattern);
+  const granted: string[] = [];
+  for (const p of wanted) if (await chrome.permissions.contains({ origins: [p] })) granted.push(p);
+
+  const own = new Set(chrome.runtime.getManifest().host_permissions);
+  const { origins = [] } = await chrome.permissions.getAll();
+  const stray = origins.filter((o) => !own.has(o) && !wanted.includes(o));
+  if (stray.length) await chrome.permissions.remove({ origins: stray }).catch(() => {});
+
+  const [now] = await chrome.scripting.getRegisteredContentScripts({ ids: [SITES] });
+  const had = now?.js?.[0] === mainScript ? now.matches ?? [] : [];
+  if (!granted.length) {
+    if (now) await chrome.scripting.unregisterContentScripts({ ids: [SITES] });
+    return;
+  }
+  if (now && had.length === granted.length && granted.every((p) => had.includes(p))) return;
+  if (now) await chrome.scripting.unregisterContentScripts({ ids: [SITES] });
+  await chrome.scripting.registerContentScripts([{ id: SITES, js: [mainScript], matches: granted, runAt: 'document_start', persistAcrossSessions: true }]);
+  // A page that is open now does not get a registered script before it loads again.
+  const fresh = granted.filter((p) => !had.includes(p));
+  for (const tab of await chrome.tabs.query({ url: fresh })) {
+    if (tab.id !== undefined) chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [mainScript] }).catch(() => {});
+  }
+}
+
+function syncSites(): void {
+  syncing = syncing.then(syncSitesNow).catch((e) => console.error('sync allowed sites', e));
+}
+
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.allowedDomains) syncSites(); });
+chrome.permissions.onAdded.addListener(syncSites);
+chrome.permissions.onRemoved.addListener(syncSites);
+chrome.runtime.onInstalled.addListener(syncSites);
+chrome.runtime.onStartup.addListener(syncSites);
+syncSites();

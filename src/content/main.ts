@@ -444,15 +444,20 @@ function injectRedditCSS(): void {
   document.head?.appendChild(style);
 }
 
+// Everything this script does on a page starts here and only for a site on the list: no other site gets
+// an observer, a timer, a style or a Reddit task from us (also not Reddit). The list is read each time, so a
+// site taken off the list stops at once, in the tab that is open.
 async function applyEnhancements(): Promise<void> {
   try {
     const currentHost = window.location.hostname.toLowerCase()
     const settings = await getSettings()
-    const isRedditDomain = /(^|\.)reddit\.com$/i.test(currentHost)
-    const domainAllowed = isDomainAllowed(currentHost, settings.allowedDomains)
-    const typographyEnabled = settings.features.typography && domainAllowed
+    if (!isDomainAllowed(currentHost, settings.allowedDomains)) {
+      stopSite()
+      return
+    }
+    startObservers()
 
-    if (typographyEnabled) {
+    if (settings.features.typography) {
       try {
         await loadAllFonts();
         await loadFont(settings.fontFamily);
@@ -464,7 +469,7 @@ async function applyEnhancements(): Promise<void> {
       clearTypography();
     }
 
-    if (isRedditDomain) {
+    if (/(^|\.)reddit\.com$/i.test(currentHost)) {
       runDomTasks(settings.features);
       // Inject Reddit-specific CSS only on Reddit domains
       injectRedditCSS();
@@ -502,21 +507,40 @@ function onReady(callback: () => void): void {
   }
 }
 
+let timer: ReturnType<typeof setInterval> | null = null;
+let observer: MutationObserver | null = null;
+
 function startObservers(): void {
   const schedule = () => queueEnhancements();
 
-  setInterval(schedule, 2000);
+  if (!timer) timer = setInterval(schedule, 2000);
 
-  if (document.body) {
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  if (!observer && document.body) {
+    observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true });
   }
 }
 
-// Typography applies only on allowed sites; enhancement pipeline decides. Start immediately.
-onReady(() => {
-  queueEnhancements()
-  startObservers()
-})
+// The site left the list (or never was on it): leave the page as the site made it.
+function stopSite(): void {
+  if (timer) clearInterval(timer);
+  timer = null;
+  observer?.disconnect();
+  observer = null;
+  clearTypography();
+  // Everything this script put in the page: the fonts it preloaded, the Reddit CSS.
+  document.querySelectorAll('[id^="fontchanger-"]').forEach((e) => e.remove());
+  fontsPreloaded = false;
+}
+
+// One copy per page: the registered script and the one injected into a tab that was already open
+// can meet. The copy that is there follows the list itself (storage.onChanged below).
+const world = globalThis as { __tucmSite?: boolean };
+if (!world.__tucmSite && !/^(www\.)?(x|twitter)\.com$/i.test(window.location.hostname)) {
+  world.__tucmSite = true;
+  onReady(queueEnhancements);
+  chrome.storage.onChanged.addListener((_changes, area) => { if (area === 'local') queueEnhancements(); });
+}
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type === 'FONT_SETTINGS_CHANGED') {

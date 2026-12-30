@@ -1,4 +1,4 @@
-import { readdirSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { crx } from '@crxjs/vite-plugin'
 import { defineConfig, type Plugin } from 'vite'
@@ -21,6 +21,22 @@ const stripLoaderConsole: Plugin = {
         code.replace('.catch(console.error)', '.catch(() => {})')
       )
     }
+  },
+}
+
+// crxjs lists src/content/main.js (the script registered for the allowed sites) as readable by every web page.
+// A registered content script needs no such entry, and any site could use it to see that this extension is here.
+const dropSiteWar: Plugin = {
+  name: 'drop-site-war',
+  enforce: 'post',
+  closeBundle() {
+    const file = 'dist/manifest.json'
+    const m = JSON.parse(readFileSync(file, 'utf8'))
+    m.web_accessible_resources = (m.web_accessible_resources ?? []).filter(
+      (r: { resources: string[] }) => !r.resources.includes('src/content/main.js')
+    )
+    if (!m.web_accessible_resources.length) delete m.web_accessible_resources
+    writeFileSync(file, JSON.stringify(m, null, 2))
   },
 }
 
@@ -48,6 +64,7 @@ export default defineConfig({
   plugins: [
     crx({ manifest }),
     stripLoaderConsole,
+    dropSiteWar,
     writeUpdateJson,
     zip({ outDir: 'release', outFileName: `crx-${name}-${version}.zip` }),
   ],

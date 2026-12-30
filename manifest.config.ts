@@ -18,14 +18,7 @@ export default defineManifest({
     service_worker: 'src/background.ts',
   },
   content_scripts: [{
-    js: ['src/content/main.ts'],
-    matches: ['https://*/*', 'http://*/*'],
-    // X/Twitter typography is owned by public/x-masonry.js (+ x.css); main.ts is
-    // CSP-blocked there and its storage read only logged a benign warning. Skip it.
-    exclude_matches: ['https://x.com/*', 'https://twitter.com/*'],
-    run_at: 'document_start',
-  }, {
-    // Static CSS (browser-injected, bypasses X's strict CSP which blocks the JS above).
+    // Static CSS (browser-injected, bypasses X's strict CSP).
     css: ['src/content/x.css'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_start',
@@ -63,6 +56,7 @@ export default defineManifest({
     'storage',
     'tabs',
     'alarms', // auto update check
+    'scripting', // src/background.ts registers src/content/main.ts for the allowed sites only
     'declarativeNetRequestWithHostAccess',
   ],
   // X sends "X-Frame-Options: deny" to a logged-in frame. For X's own frames only,
@@ -71,6 +65,8 @@ export default defineManifest({
   declarative_net_request: {
     rule_resources: [{ id: 'x_frame', enabled: true, path: 'x-frame-rules.json' }],
   },
+  // A site the owner allows in the popup asks for its own permission there; none is held before.
+  optional_host_permissions: ['https://*/*', 'http://*/*'],
   host_permissions: [
     'https://x.com/*',
     'https://twitter.com/*',

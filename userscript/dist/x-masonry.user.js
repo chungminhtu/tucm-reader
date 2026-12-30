@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2026.1230.0620
+// @version      2026.1230.1122
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). The panel's fonts are inside the script.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 (() => {
   'use strict';
-  const SCRIPT_VERSION = "1.2.89", SCRIPT_URL = "https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js";
+  const SCRIPT_VERSION = "1.2.90", SCRIPT_URL = "https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js";
   function app() {
 /* public/x-adblock.js \u2014 shared X ad hider (extension + userscript) */
 (function () {

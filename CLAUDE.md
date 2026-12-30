@@ -33,7 +33,7 @@ script manager; every release must also carry `latest.js` and `x-masonry.update.
    `node test/run-masonry-mobile.mjs`, `node test/run-masonry-devices.mjs`,
    `node test/run-fonts.mjs`, `node test/run-frame.mjs`, `node test/run-dialog-speed.mjs`, `node test/run-grid-gaps.mjs`,
    `node test/run-panel-outside.mjs`, `node test/run-media-viewer.mjs`,
-   `node test/run-userscript-update.mjs`,
+   `node test/run-userscript-update.mjs`, `node test/run-sites.mjs`,
    `node test/run-autoupdate.mjs` (5 minutes, real one-minute alarm; run it in parallel).
    When X itself is involved, also `node test/live-x.mjs` (real x.com, READ-ONLY, logged-in
    test profile `~/.cache/tucm-x-profile`; never click X controls or post).
