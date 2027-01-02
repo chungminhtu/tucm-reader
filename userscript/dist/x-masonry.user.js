@@ -2,7 +2,7 @@
 // @name         TUCM Reader (X)
 // @name:vi      TUCM Reader (X)
 // @namespace    x-adblock-edge
-// @version      2027.0102.1423
+// @version      2027.0102.1501
 // @description  TUCM Reader for x.com: masonry grid, per-device columns, fonts, and ad hiding (EN/VI). The panel's fonts are inside the script.
 // @match        https://x.com/*
 // @match        https://twitter.com/*
@@ -18,7 +18,7 @@
 // ==/UserScript==
 (() => {
   'use strict';
-  const SCRIPT_VERSION = "1.2.93", SCRIPT_URL = "https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js";
+  const SCRIPT_VERSION = "1.2.94", SCRIPT_URL = "https://github.com/chungminhtu/tucm-reader/releases/latest/download/x-masonry.user.js";
   function app() {
 /* public/x-adblock.js \u2014 shared X ad hider (extension + userscript) */
 (function () {
@@ -1866,6 +1866,41 @@ const chrome = (() => {
     e.stopImmediatePropagation(); // same page for X: nothing to route
     close();
   }, true);
+})();
+
+// Long posts open by themselves (shared: extension + userscript; owner, 2027-01-02): presses X's own "Show more" as soon
+// as X draws it, before it is seen. X puts the whole text in the same place, no page opens.
+// The ONLY X button this code may press. Never one in a quote (a quote is a link to another post), in an ad, or a link.
+(function () {
+  'use strict';
+  if (window.__xabMoHet) return;
+  window.__xabMoHet = true;
+  var BUTTON = 'button, [role="button"]', LABEL = /^(Show more|Hi\u1ec3n th\u1ecb th\u00eam)$/, TRIES = 3;
+  var tried = new WeakMap(), off = false; // button -> { n, at }
+
+  function isMore(b) {
+    return !b.closest('a[href]') && (b.getAttribute('data-testid') === 'tweet-text-show-more-link' || LABEL.test(b.textContent.trim().normalize('NFC')));
+  }
+  function press(b) {
+    if (off || !b.isConnected || !isMore(b)) return;
+    var post = b.closest('article'), t = tried.get(b) || { n: 0, at: 0 };
+    if (!post || b.closest('div[role="link"], [data-xab-hidden]') || t.n >= TRIES || Date.now() - t.at < 1000) return;
+    if (![].some.call(post.querySelectorAll('time'), function (e) { return !e.closest('div[role="link"]'); })) return; // an ad has no time
+    tried.set(b, { n: t.n + 1, at: Date.now() });
+    var at = location.href;
+    b.click();
+    if (location.href !== at) { off = true; history.back(); } // X changed what the button does: never again on this page
+  }
+  function look(root) {
+    if (root.matches && root.matches(BUTTON)) press(root);
+    root.querySelectorAll(BUTTON).forEach(press);
+  }
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1 && n.isConnected) look(n); }); });
+  }).observe(document, { childList: true, subtree: true });
+  // A press X did not take (it was still starting) is made again.
+  setInterval(function () { if (!off && !document.hidden) document.querySelectorAll('article').forEach(look); }, 2000);
+  look(document);
 })();
 
 // "\u0110\u00e1ng xem" on the home timeline: a star button opens a list of the posts worth reading, best first, each with its

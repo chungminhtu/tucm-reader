@@ -59,7 +59,18 @@
       '<div data-testid="tweetText">' + t.join(' ') + '</div>' + (it.ad ? '<div><span>Được quảng bá</span></div>' : '') + (it.id === '1003' ? '<div role="link" id="card"><div data-testid="article-cover-image" style="height:80px;background:#cfd9de"></div><div>Article title</div></div>' : '') + '<div class="media"></div>' +
       '<div class="bar" role="group"><button data-testid="reply" data-act="reply">R</button><button data-testid="retweet" data-act="retweet">T</button><button data-testid="like" data-act="like">' + (window.__state.liked[it.id] ? 'liked' : 'L') + '</button><button data-act="grok">G</button><button data-testid="bookmark" data-act="bookmark">B</button><button data-act="share">S</button></div>' +
       '</div></div></article></div>';
+    if (window.__long) shorten(cell, it);
     if (it.img) setTimeout(function () { var m = cell.querySelector('.media'); if (m) { m.style.cssText = 'height:' + it.img + 'px;background:#cfd9de'; if (it.id === '1006') m.innerHTML = PHOTO; } }, 150); // late media
+  }
+  // window.__long = n: every n-th post comes cut, with X's "Show more", each time X draws it. Kinds: X's test id, label only,
+  // and with a quote whose own button opens another post.
+  function shorten(cell, it) {
+    var no = +it.id - 1000, e = cell.querySelector('[data-testid="tweetText"]');
+    if (no % window.__long && !it.ad) return;
+    cell.__full = e.innerHTML + ' THE-END'; e.textContent = e.textContent.slice(0, Math.ceil(e.textContent.length / 2));
+    var kind = no / window.__long % 3;
+    e.insertAdjacentHTML('afterend', '<button ' + (kind === 1 ? '' : 'data-testid="tweet-text-show-more-link" ') + 'data-act="more">' + (kind === 1 ? 'Hiển thị thêm' : 'Show more') + '</button>' +
+      (kind === 2 ? '<div role="link"><div data-testid="User-Name">Quoted <time>2h</time></div><button data-testid="tweet-text-show-more-link" data-act="quoted">Show more</button></div>' : ''));
   }
   var PHOTO = '<div data-testid="tweetPhoto" style="height:100%"><img style="display:block;width:100%;height:100%;object-fit:cover" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27600%27 height=%27300%27%3E%3Crect width=%27600%27 height=%27300%27 fill=%27%2317bf63%27/%3E%3C/svg%3E"></div>';
   // A post page. X draws a spinner, asks its server (window.__lag.api ms), then draws the post.
@@ -135,6 +146,8 @@
     var cell = b.closest('[data-testid="cellInnerDiv"]'), it = cell.__it, act = b.getAttribute('data-act');
     window.__hits.push({ act: act, id: it.id, trusted: e.isTrusted, wait: performance.now() - e.timeStamp });
     if (act === 'like') { window.__state.liked[it.id] = 1; b.textContent = 'liked'; }
+    if (act === 'more') { if (window.__deaf-- > 0) return; b.previousElementSibling.innerHTML = cell.__full; b.remove(); }
+    if (act === 'quoted' || (act === 'more' && window.__opens)) { history.pushState({}, '', '/u/status/' + it.id); route(); }
     if (act === 'undo') { delete window.__state.gone[it.id]; fill(cell, it); }
     if (act === 'caret') {
       var r = b.getBoundingClientRect(), m = document.createElement('div');

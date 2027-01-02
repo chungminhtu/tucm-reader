@@ -32,6 +32,7 @@ async function start(config, video) {
   for (const f of ['dang-xem.json', 'ready.json']) fs.rmSync(path.join(ext, f), { force: true });
   if (config) addModel(ext, LIVE ? OWN : { url: `http://${MODEL}/v1/chat/completions`, model: 'mau', gu: 'mẫu' });
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'dich-profile-')), { headless: true, executablePath: chromePath(), ignoreDefaultArgs: ['--disable-extensions'], args: ['--enable-unsafe-extension-debugging'], viewport: size, ...(video ? { recordVideo: { dir: out, size } } : {}) });
+  await ctx.addInitScript(() => { window.__long = 5; }); // every fifth post comes cut (public/x-mo-het.js)
   const errors = [], outside = [];
   await ctx.route(/^https?:\/\//, async (r) => {
     const u = new URL(r.request().url());
@@ -73,6 +74,7 @@ const digits = (s) => (s.match(/\d+/g) || []).sort().join();
   ok('everyPostSeen', new Set(list.map((x) => x.id)).size === POSTS.length, list.length);
   ok('hundredPercent', need.length > 70 && done.length === need.length && !late.length, late.slice(0, 5));
   ok('noForeignLetters', !done.some((x) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}]/u.test(x.vi)), done.filter((x) => /[\p{Script=Han}\p{Script=Hangul}\p{Script=Cyrillic}]/u.test(x.vi)).slice(0, 4));
+  ok('cutPostsWhole', list.filter((x) => x.k === 0 && x.id % 5 === 0).every((x) => /THE-END/.test(x.raw)), list.filter((x) => x.k === 0 && x.id % 5 === 0).slice(0, 3));
   ok('numbersKept', done.every((x) => digits(x.raw) === digits(x.vi)), done.filter((x) => digits(x.raw) !== digits(x.vi)).slice(0, 4));
   ok('linksKept', done.filter((x) => /github/.test(x.raw)).every((x) => x.links.some((l) => /t\.co\/a\d+$/.test(l))), done.filter((x) => /github/.test(x.raw)).slice(0, 2));
   ok('vietnameseLeftAlone', list.filter((x) => own(x.id)).every((x) => !x.vi && !x.hidden), list.filter((x) => own(x.id)).slice(0, 2));
@@ -85,7 +87,7 @@ const digits = (s) => (s.match(/\d+/g) || []).sort().join();
   // the original on request, and back; X gets no click
   const b = page.locator('[data-fc-vi="post"] > button').first(); await b.click(); await wait(200);
   ok('original', await b.textContent() === 'Hiện bản dịch' && await page.evaluate(() => { const e = document.querySelector('[data-fc-src="goc"]'); return !!e && e.getBoundingClientRect().height > 0 && e.nextElementSibling.querySelector('span').getBoundingClientRect().height === 0; }));
-  await b.click(); ok('noClickToX', await page.evaluate(() => window.__hits.length === 0 && location.pathname === '/home' && !document.querySelector('#fc-dialog[open]')));
+  await b.click(); ok('noClickToX', await page.evaluate(() => window.__hits.every((h) => h.act === 'more') && location.pathname === '/home' && !document.querySelector('#fc-dialog[open]')));
   // "Show more": X puts the whole text in place of the first part
   await page.evaluate(() => { document.querySelector('[data-testid="cellInnerDiv"] [data-testid="tweetText"]').innerHTML = '<span>The whole text after Show more, with 777 facts to read.</span>'; });
   await page.waitForFunction(() => /777/.test(document.querySelector('[data-testid="cellInnerDiv"] [data-fc-vi] span')?.textContent), null, { timeout: 20000 }).then(() => ok('showMore', true), () => ok('showMore', false));

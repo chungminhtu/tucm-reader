@@ -48,6 +48,12 @@ export default defineManifest({
     run_at: 'document_start', // its Esc and click listeners must come before X's
     all_frames: true, // Esc inside the dialog's frame
   }, {
+    // Shared: long posts open by themselves, also in the post dialog's frame.
+    js: ['public/x-mo-het.js'],
+    matches: ['https://x.com/*', 'https://twitter.com/*'],
+    run_at: 'document_start',
+    all_frames: true,
+  }, {
     // Shared "Đáng xem" list, off until switched on.
     js: ['public/x-dang-xem.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
