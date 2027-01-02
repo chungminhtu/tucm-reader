@@ -114,7 +114,7 @@
     if (off || document.hidden) return;
     Array.from(waiting.keys()).forEach(function (text) {
       var w = waiting.get(text);
-      if (w.sent || w.at > Date.now()) return;
+      if (!w || w.sent || w.at > Date.now()) return; // no w: an answer that came at once has emptied the list
       w.els.forEach(function (e) { if (!e.isConnected) w.els.delete(e); });
       if (!w.els.size) { waiting.delete(text); return; } // scrolled away: asked for when X mounts it again
       if (busy >= LANES) return;
@@ -149,7 +149,7 @@
   });
   // Nothing may be left out: look at the whole page again every two seconds.
   function sweep() {
-    if (document.hidden) return;
+    if (off || document.hidden) return;
     Array.from(shown.keys()).forEach(function (el) { if (!el.isConnected || shown.get(el).box.previousSibling !== el) drop(el); });
     units(document.body).forEach(check); pump();
   }

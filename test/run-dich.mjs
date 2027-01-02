@@ -5,7 +5,7 @@ import { chromium } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwr
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chromePath, look } from './grid-harness.mjs';
+import { chromePath, launch, look, open } from './grid-harness.mjs';
 import { addModel } from '../scripts/own.mjs';
 import { html, root } from './dang-xem-posts.mjs';
 
@@ -116,6 +116,10 @@ if (!LIVE) { // 2) scrolling with and without the translations
 if (!LIVE) { // 3) the public build has no model: X stays as it is
   model.asked = 0; const t = await start(false); await wait(3000);
   ok('noModelNoChange', !model.asked && !await t.page.locator('[data-fc-vi], [data-fc-src]').count(), model.asked); await t.ctx.close();
+}
+if (!LIVE) { // 4) the userscript: its "no model" comes back at once
+  const b = await launch(), t = await open(b, out, { viewport: { width: 390, height: 844 } }); await wait(3000);
+  ok('userscriptQuiet', !t.errors.length && !await t.page.locator('[data-fc-vi], [data-fc-src]').count(), t.errors); await t.close(); await b.close();
 }
 console.log(checks); console.log('Video:', path.join(out, 'dich-test.webm'));
 const pass = Object.values(checks).every(Boolean); console.log(pass ? 'PASS' : 'FAIL'); process.exit(pass ? 0 : 1);
