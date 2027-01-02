@@ -585,17 +585,75 @@
     if (cell) mount(cell.parentElement);
   }
 
-  // One shared bar for our buttons (layout, grid on/off and the userscript Aa button).
-  // x.css: a row at the top of the page on phones and touch, a floating strip elsewhere.
+  // One shared bar for our buttons (owner 2027-01-02: the strip of buttons covered the
+  // view): ONE round button (#fc-menu) that opens a dropdown menu (#fc-menu-pop) with the
+  // rest hidden inside. x.css: bottom-left above X's BottomBar on phones and touch,
+  // bottom-right above the Grok cluster elsewhere; the menu opens above the button.
+  var menuOpen = false;
+  function setMenu(open) {
+    menuOpen = open;
+    var bar = document.getElementById('fc-fabbar');
+    if (bar) bar.classList.toggle('fc-menu-open', open);
+    // x-dialog.js checks this class: while the menu is open it lets clicks through so this
+    // handler (which may run after it, in the userscript) closes the menu and swallows them.
+    document.documentElement.classList.toggle('fc-menu-open', open);
+    var trig = document.getElementById('fc-menu');
+    if (trig) trig.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  // The menu never opens empty: syncChromeUi hides #fc-menu when every item is hidden.
+  function menuHasItems() {
+    var pop = document.getElementById('fc-menu-pop');
+    if (!pop) return false;
+    for (var i = 0; i < pop.children.length; i++) {
+      var c = pop.children[i];
+      if (!c.hidden && c.style.display !== 'none') return true;
+    }
+    return false;
+  }
+  // One capture handler, registered when this file is evaluated — before the dialog's and the
+  // panel's own window handlers (in tests every file is an init script and the bar is only
+  // built once the body exists, so a handler registered inside fabBar() would run second):
+  // the trigger toggles the menu here (the panel's handler would swallow the click as
+  // "outside"), a click on a menu item is left to the item and to the panel, and a click
+  // outside closes the menu and is swallowed so it does not open a post (with the panel open
+  // the panel's handler takes the click instead).
+  window.addEventListener('click', function (e) {
+    var bar = document.getElementById('fc-fabbar');
+    if (!bar) return;
+    var trig = document.getElementById('fc-menu');
+    if (trig && trig.contains(e.target)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!menuOpen && !menuHasItems()) return;
+      setMenu(!menuOpen);
+      return;
+    }
+    if (bar.contains(e.target) || !menuOpen) return;
+    setMenu(false);
+    var panel = document.getElementById('xab-panel');
+    if (!panel || panel.style.display === 'none') { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   function fabBar() {
     var bar = document.getElementById('fc-fabbar');
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'fc-fabbar';
+      var trig = document.createElement('button');
+      trig.id = 'fc-menu';
+      trig.type = 'button';
+      trig.setAttribute('aria-haspopup', 'true');
+      trig.setAttribute('aria-expanded', 'false');
+      var pop = document.createElement('div');
+      pop.id = 'fc-menu-pop';
+      bar.appendChild(trig);
+      bar.appendChild(pop);
       document.body.insertBefore(bar, document.body.firstChild);
+      setIcon(trig, 'menu', 'Reader menu');
+      // Any item click acts and then closes the menu (the item's own listener runs first).
+      pop.addEventListener('click', function () { setMenu(false); });
     }
     return bar;
   }
+  function menuPop() { fabBar(); return document.getElementById('fc-menu-pop'); }
 
   // Icon-only round buttons: icons are SVG built with createElementNS (no innerHTML,
   // safe under X's Trusted Types CSP) so they sit exactly in the centre of the circle.
@@ -607,6 +665,7 @@
     feed: [[2, 3, 16, 3], [2, 8.5, 16, 3], [2, 14, 16, 3]],
     navShow: 'M12 4l-6 6 6 6',
     navHide: 'M8 4l6 6-6 6',
+    menu: [[3, 4.5, 14, 2.4], [3, 8.8, 14, 2.4], [3, 13.1, 14, 2.4]],
     // Circular arrow (SVG path, not rects).
     reload: 'M10 3a7 7 0 1 0 7 7h-2.2a4.8 4.8 0 1 1-1.4-3.4L11 9h6V3l-2.1 2.1A7 7 0 0 0 10 3z'
   };
@@ -650,7 +709,7 @@
     reloadBtn.id = 'fc-reload';
     reloadBtn.type = 'button';
     reloadBtn.addEventListener('click', function () { location.reload(); });
-    fabBar().appendChild(reloadBtn);
+    menuPop().appendChild(reloadBtn);
     setIcon(reloadBtn, 'reload', 'Reload page (new posts)');
   }
   var ptrX = null, ptrY = null;
@@ -675,7 +734,7 @@
     layoutBtn.id = 'fc-layout';
     layoutBtn.type = 'button';
     layoutBtn.addEventListener('click', toggleLayout);
-    fabBar().appendChild(layoutBtn);
+    menuPop().appendChild(layoutBtn);
     updateLayoutBtn();
   }
   function toggleLayout() {
@@ -713,7 +772,7 @@
       measure();
       syncChromeUi();
     });
-    fabBar().appendChild(navToggleBtn);
+    menuPop().appendChild(navToggleBtn);
     updateNavToggleBtn();
   }
   // ---- Grid on/off (fc-gridtoggle) -----------------------------------------
@@ -732,7 +791,7 @@
       sync();
       syncChromeUi();
     });
-    fabBar().appendChild(gridToggleBtn);
+    menuPop().appendChild(gridToggleBtn);
     updateGridToggleBtn();
   }
   // Grid toggle only on /home; layout button only while there are columns to lay out.
@@ -741,6 +800,12 @@
     if (layoutBtn) layoutBtn.style.display = host ? '' : 'none';
     // Ask the rail itself, not the window width or BottomBar: those hid the button on real X.
     if (navToggleBtn) navToggleBtn.style.display = (navHidden ? document.querySelector('html:not(.fc-read) header[role="banner"]') : navWidth() > 0) ? '' : 'none';
+    // Every item hidden (post page without a rail, before the Aa panel loads): hide the
+    // whole button; the dropdown never opens empty.
+    var has = menuHasItems();
+    if (!has && menuOpen) setMenu(false);
+    var trig = document.getElementById('fc-menu');
+    if (trig) trig.style.display = has ? '' : 'none';
   }
 
   // ---- Typography ----------------------------------------------------------
@@ -860,7 +925,6 @@
     if (chrome.storage && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener(function (changes, area) {
         if (area !== 'local') return;
-        if (Object.keys(changes).every(function (k) { return /^dx|^xDangXem$/.test(k); })) return; // x-dang-xem.js: no setting of the grid
         refreshTypography();
         if (changes.xLayout) loadLayoutMode();
         if (changes.xColsMobile || changes.xColsTablet || changes.xColsDesktop || changes.xGridOff || changes.xNavHidden) {

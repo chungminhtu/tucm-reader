@@ -63,6 +63,13 @@ export async function open(browser, out, device, extraInit, onRoute = (r, answer
 // What is on screen: columns, overlaps, the largest empty run in a column, hit test
 // of every button, and X's offsets against the grid.
 export const look = (page) => page.evaluate(state);
+// The floating button (#fc-menu) opens the dropdown menu (#fc-menu-pop) with the rest of
+// the buttons hidden inside (owner 2027-01-02). Tests click the menu items for real.
+export async function openFabMenu(page) {
+  const isOpen = await page.evaluate(() => { const b = document.getElementById('fc-fabbar'); return !!b && b.classList.contains('fc-menu-open'); });
+  if (!isOpen) await page.click('#fc-menu');
+}
+export async function tapFab(page, id) { await openFabMenu(page); await page.click('#' + id); }
 // The same, as the next frame is really painted: after the grid's own ResizeObserver. look()
 // can fall between X's change to a card and that observer, a state nobody sees.
 export const lookPainted = (page) => page.evaluate(`new Promise((done) => requestAnimationFrame(() => { const o = new ResizeObserver(() => { o.disconnect(); done((${state})()); }); o.observe(document.body); }))`);

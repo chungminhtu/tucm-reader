@@ -2,7 +2,7 @@
 import { devices } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwright/index.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, look, open, root } from './grid-harness.mjs';
+import { launch, look, open, root, tapFab } from './grid-harness.mjs';
 
 const out = path.join(root, 'artifacts/videos-masonry');
 const browser = await launch();
@@ -15,13 +15,13 @@ const text = () => page.evaluate(() => {
 await page.waitForFunction(() => document.fonts.check('16px "Lexend Deca"', 'Được ẩn ơ ư ế ộ ữ'), null, { timeout: 25000 }).catch(() => {});
 res.one = { ...(await look(page)), ...(await text()), multi: await page.evaluate(() => document.documentElement.classList.contains('fc-multi')) };
 await page.screenshot({ path: path.join(out, 'masonry-1.png') });
-await page.tap('#xab-fab'); await page.fill('#xab-size', '20'); await page.locator('#xab-size').dispatchEvent('input'); await page.waitForTimeout(600);
+await tapFab(page, 'xab-fab'); await page.fill('#xab-size', '20'); await page.locator('#xab-size').dispatchEvent('input'); await page.waitForTimeout(600);
 res.size = (await text()).size;
 await page.selectOption('#xab-cols-mobile', '2'); await page.selectOption('#xab-cols-tablet', '4'); await page.waitForTimeout(800);
 await page.selectOption('#xab-font', 'Bookerly');
 await page.waitForFunction(() => [...document.fonts].some((f) => f.family === 'Literata' && f.status === 'loaded'), null, { timeout: 20000 }).catch(() => {});
 res.bookerly = { stack: (await text()).stack, loaded: await page.evaluate(() => [...document.fonts].some((f) => f.family === 'Literata' && f.status === 'loaded')), status: await page.evaluate(() => (document.getElementById('xab-font-status') || {}).textContent || '') };
-await page.tap('#xab-fab'); await page.waitForTimeout(500);
+await tapFab(page, 'xab-fab'); await page.waitForTimeout(500);
 res.two = await look(page);
 await page.evaluate(() => { window.__hits.length = 0; });
 await page.tap('[data-fc-host] [data-testid="like"] >> nth=1'); await page.waitForTimeout(150);
@@ -41,14 +41,25 @@ res.quotes = await page.evaluate(async (html) => {
   return { condensed: getComputedStyle(m.parentElement).flexDirection, article: getComputedStyle(document.getElementById('qa-row')).flexDirection, tW: Math.round(t.width), quoteBg: getComputedStyle(document.getElementById('qa')).backgroundColor, quotePad: getComputedStyle(document.getElementById('qa')).paddingLeft };
 }, fs.readFileSync(path.join(root, 'test/fixtures/live-quote-compact-card.html'), 'utf8'));
 res.navToggle = await page.evaluate(() => { const b = document.getElementById('fc-navtoggle'); return b ? getComputedStyle(b).display : 'absent'; });
-// Phone buttons: one row at the top of the page, above X, that scrolls away with it.
+// Phone buttons: ONE floating button bottom-left (owner 2027-01-02), the rest hidden in a
+// dropdown menu that opens above it; it does not push the page down and stays put on scroll.
 res.fabbar = await page.evaluate(async () => {
-  const bar = document.getElementById('fc-fabbar');
+  const bar = document.getElementById('fc-fabbar'), trig = document.getElementById('fc-menu'), pop = document.getElementById('fc-menu-pop');
   scrollTo(0, 0); await new Promise((r) => setTimeout(r, 300));
-  const top = bar.getBoundingClientRect(), page = document.getElementById('react-root').getBoundingClientRect().top;
-  const btns = [...bar.querySelectorAll('button')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((b) => b.w > 0 && b.h > 0).sort((a, b) => a.x - b.x);
+  const tr = trig.getBoundingClientRect();
+  const closed = getComputedStyle(pop).display === 'none';
+  const page0 = document.getElementById('react-root').getBoundingClientRect().top;
+  trig.click(); await new Promise((r) => setTimeout(r, 150));
+  const openState = getComputedStyle(pop).display !== 'none';
+  const items = [...pop.querySelectorAll('button')].map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((b) => b.w > 0 && b.h > 0).sort((a, b) => a.y - b.y);
+  const column = items.every((b, i, a) => i === 0 || (Math.abs(b.x - a[0].x) <= 1 && b.y >= a[i - 1].y + a[i - 1].h));
+  const above = items.every((b) => b.y + b.h <= tr.top + 1);
+  const inView = items.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= innerWidth && b.y + b.h <= innerHeight);
+  document.body.click(); await new Promise((r) => setTimeout(r, 150));
+  const closedAgain = getComputedStyle(pop).display === 'none';
   scrollTo(0, 600); await new Promise((r) => setTimeout(r, 300));
-  return { top: top.top, bottom: top.bottom, page, scrolledBottom: bar.getBoundingClientRect().bottom, btns };
+  const tr2 = trig.getBoundingClientRect();
+  return { left: Math.round(tr.left), bottom: Math.round(innerHeight - tr.bottom), w: Math.round(tr.width), h: Math.round(tr.height), page0, closed, openState, items, column, above, inView, closedAgain, fixed: Math.abs(tr2.top - tr.top) < 1 };
 });
 res.errors = errors;
 const video = await close(); await browser.close();
@@ -62,8 +73,8 @@ const checks = {
   bookerly: /^"?Bookerly"?, "?Literata/.test(res.bookerly.stack) && res.bookerly.loaded && /Literata/.test(res.bookerly.status),
   quotes: res.quotes.condensed === 'column' && res.quotes.article === 'column' && res.quotes.tW >= 120 && res.quotes.quoteBg === 'rgba(128, 128, 128, 0.12)' && res.quotes.quotePad === '6px',
   navToggleAbsent: res.navToggle === 'none' || res.navToggle === 'absent',
-  fabbarRow: res.fabbar.top === 0 && res.fabbar.page >= res.fabbar.bottom && res.fabbar.scrolledBottom <= 0 && res.fabbar.btns.length >= 2 &&
-    res.fabbar.btns.every((b, i, a) => b.y === a[0].y && b.x + b.w <= 412 && (i === 0 || b.x >= a[i - 1].x + a[i - 1].w)),
+  fabbarButton: res.fabbar.left === 8 && res.fabbar.bottom === 61 && res.fabbar.w === 40 && res.fabbar.h === 40 && res.fabbar.page0 === 0 && res.fabbar.closed && res.fabbar.fixed,
+  fabbarMenu: res.fabbar.openState && res.fabbar.items.length >= 2 && res.fabbar.column && res.fabbar.above && res.fabbar.inView && res.fabbar.closedAgain,
   noErrors: errors.length === 0,
 };
 console.log(checks); const pass = Object.values(checks).every(Boolean);

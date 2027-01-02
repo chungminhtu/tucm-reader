@@ -20,8 +20,7 @@ Shared files — the ONLY copies. Both targets load them UNCHANGED (no string su
 | `public/x-masonry.js` | masonry grid on X's own cells, columns, button bar, grid on/off |
 | `public/x-panel.js` | Aa settings panel (font, size, weight, line height, letter spacing, columns) — shared, loaded after x-masonry.js |
 | `public/x-dialog.js` | click on a post opens X's own post page in a dialog (same-origin frame) |
-| `public/x-dang-xem.js` | "Đáng xem": star button + list of posts worth reading; switch `xDangXem` in the popup and the Aa panel, off by default. Model side is extension only (`src/shared/ai.ts`); its private address and the owner's taste are in `dang-xem.local` (ignored by git), which `scripts/deploy.mjs` copies to the owner's own builds only |
-| `public/x-dich.js` | every post on X in Vietnamese, always on: what X leaves untranslated goes to the owner's model (`viet()` in `src/shared/ai.ts`). Extension with `dang-xem.local` only; elsewhere it turns itself off |
+| `public/x-dich.js` | every post on X in Vietnamese, always on: what X leaves untranslated goes to the owner's model (`viet()` in `src/shared/ai.ts`). Extension with `dang-xem.local` (private model address, ignored by git; `scripts/deploy.mjs` copies it to the owner's own builds only) only; elsewhere it turns itself off |
 | `public/x-mo-het.js` | long posts open by themselves: presses X's "Show more", the only X button it may press |
 | `src/content/x.css` | grid layout |
 
@@ -36,7 +35,7 @@ script manager; every release must also carry `latest.js` and `x-masonry.update.
    `node test/run-masonry-mobile.mjs`, `node test/run-masonry-devices.mjs`,
    `node test/run-fonts.mjs`, `node test/run-frame.mjs`, `node test/run-dialog-speed.mjs`, `node test/run-grid-gaps.mjs`,
    `node test/run-panel-outside.mjs`, `node test/run-media-viewer.mjs`,
-   `node test/run-userscript-update.mjs`, `node test/run-sites.mjs`, `node test/run-dang-xem.mjs`, `node test/run-dich.mjs`, `node test/run-mo-het.mjs`,
+   `node test/run-userscript-update.mjs`, `node test/run-sites.mjs`, `node test/run-dich.mjs`, `node test/run-mo-het.mjs`,
    `node test/run-autoupdate.mjs` (5 minutes, real one-minute alarm; run it in parallel).
    When X itself is involved, also `node test/live-x.mjs` (real x.com, READ-ONLY, logged-in
    test profile `~/.cache/tucm-x-profile`; never click X controls or post).

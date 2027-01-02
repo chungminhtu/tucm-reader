@@ -56,7 +56,7 @@ const [info, saved] = files.slice(0, 2).map((t) => { const document = { currentS
 const { v, sha256: sum } = JSON.parse(info);
 if (v !== version || saved !== files[2] || sum !== sha256(saved)) throw new Error(`latest.js is ${v} ${sum}, x-masonry.update.js ${sha256(saved)}, x-masonry.user.js ${sha256(files[2])}`);
 console.log('self-update live on GitHub', v);
-// "Đáng xem": the owner's model and taste (src/shared/ai.ts), private, so after the public zip was made. Kept in
+// The owner's model for Vietnamese translation (src/shared/ai.ts), private, so after the public zip was made. Kept in
 // dang-xem.local, which git ignores; only the owner's own copies (this dist/ and the Air's) get it.
 addOwn();
 fs.writeFileSync(path.join(root, 'dist/ready.json'), JSON.stringify({ version }));

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromePath } from './grid-harness.mjs';
+import { chromePath, tapFab } from './grid-harness.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'artifacts/videos-live');
@@ -41,7 +41,7 @@ async function drag(y0, y1) {
 }
 const toggleGrid = async (on) => {
   const isOn = await page.evaluate(() => !!document.querySelector('[data-fc-host]'));
-  if (isOn !== on) { await page.click('#fc-gridtoggle'); await page.waitForTimeout(2500); }
+  if (isOn !== on) { await tapFab(page, 'fc-gridtoggle'); await page.waitForTimeout(2500); }
 };
 const res = {};
 await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded' });

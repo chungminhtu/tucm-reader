@@ -31,7 +31,7 @@ restore_ready() {
   if [ -f "$READY_BAK" ]; then
     bakv="$(node -e 'const fs=require("fs");try{console.log(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).version||"")}catch(e){}' "$READY_BAK" 2>/dev/null || true)"
     pkgv="$(node -p "require('./package.json').version" 2>/dev/null || true)"
-    # the build also dropped the owner's model for "Đáng xem" (scripts/deploy.mjs)
+    # the build also dropped the owner's model for Vietnamese translation (scripts/deploy.mjs)
     [ "$bakv" = "$pkgv" ] && [ -f dang-xem.local ] && node scripts/own.mjs
     [ "$bakv" = "$pkgv" ] && cp "$READY_BAK" dist/ready.json
     rm -f "$READY_BAK"
@@ -92,7 +92,7 @@ fi
 if [ "$FULL" != 1 ] && [ -n "$BASE" ] && git diff --name-only "$BASE" -- public/x-update.js src/background.ts manifest.config.ts public/update.js src/content/x-update.js | grep -q .; then
   FULL=1
 fi
-SUITES="run-adblock run-masonry-mobile run-masonry-devices run-fonts run-frame run-dialog-speed run-grid-gaps run-userscript-update run-sites run-dang-xem run-dich run-mo-het"
+SUITES="run-adblock run-masonry-mobile run-masonry-devices run-fonts run-frame run-dialog-speed run-grid-gaps run-userscript-update run-sites run-dich run-mo-het"
 [ "$FULL" = 1 ] && SUITES="$SUITES run-autoupdate"
 
 for t in $SUITES; do

@@ -1,6 +1,8 @@
-// Our buttons never cover a post or X's photo/video viewer. Touch screens (415 and 847px):
-// they are a row at the top of the page, usable there, and scroll away with it. Any screen:
-// hidden while the viewer is open, reached without a page load; the row keeps its place.
+// The one floating button (owner 2027-01-02) may lie on a post — it is 40px at a screen
+// corner — but never on X's own boxes, and never over the photo/video viewer. Touch screens
+// (415 and 847px): bottom-left above X's BottomBar, the rest in a dropdown menu; desktop:
+// bottom-right above the Grok cluster. Hidden while the viewer is open, reached without a
+// page load; the button keeps its place.
 // X's top bar, BottomBar, compose button and viewer are STAND-INS (sizes read off screenshots);
 // the viewer's address on a phone is assumed. Not checked on real x.com.
 // USERSCRIPT=<file> runs another build (1.2.84 and older fail). Headless, real-time video.
@@ -21,19 +23,19 @@ for (const [name, device] of Object.entries(devices)) {
   const state = () => page.evaluate(() => {
     const ours = [...document.querySelectorAll('#fc-fabbar button, #xab-panel')].filter((e) => e.checkVisibility({ visibilityProperty: true }))
       .map((e) => ({ e, id: e.id, r: e.getBoundingClientRect() })).filter((o) => o.r.bottom > 0 && o.r.top < innerHeight);
-    const theirs = [...document.querySelectorAll('article, [data-stand]')].map((e) => ({ id: e.dataset.stand || 'post', r: e.getBoundingClientRect() }));
-    const over = [];
+    const theirs = [...document.querySelectorAll('article, [data-stand]')].map((e) => ({ id: e.dataset.stand || 'post', chrome: !!e.dataset.stand, r: e.getBoundingClientRect() }));
+    const over = [], posts = [];
     for (const o of ours) for (const t of theirs) {
-      if (Math.min(o.r.right, t.r.right) - Math.max(o.r.left, t.r.left) > 0.5 && Math.min(o.r.bottom, t.r.bottom) - Math.max(o.r.top, t.r.top) > 0.5) over.push(o.id + ' on ' + t.id);
+      if (Math.min(o.r.right, t.r.right) - Math.max(o.r.left, t.r.left) > 0.5 && Math.min(o.r.bottom, t.r.bottom) - Math.max(o.r.top, t.r.top) > 0.5) (t.chrome ? over : posts).push(o.id + ' on ' + t.id);
     }
     const cut = ours.filter((o) => { const h = document.elementFromPoint(o.r.left + o.r.width / 2, o.r.top + o.r.height / 2); return !o.e.contains(h); }).map((o) => o.id);
     const b = document.getElementById('fc-fabbar').getBoundingClientRect();
-    return { ids: ours.map((o) => o.id), over: [...new Set(over)], cut, right: innerWidth - b.right, bottom: innerHeight - b.bottom, wide: document.documentElement.scrollWidth > innerWidth, start: Math.round(document.querySelector('main').getBoundingClientRect().top + scrollY) };
+    return { ids: ours.map((o) => o.id), over: [...new Set(over)], posts: [...new Set(posts)], cut, right: innerWidth - b.right, bottom: innerHeight - b.bottom, wide: document.documentElement.scrollWidth > innerWidth, start: Math.round(document.querySelector('main').getBoundingClientRect().top + scrollY) };
   });
   const shot = (n) => page.screenshot({ path: path.join(out, `media-${tag}-${name}-${n}.png`) });
 
   for (const at of ['/home', '/u', '/u/status/1001']) {
-    await page.goto('https://x.com' + at); await page.waitForSelector('article'); await page.waitForSelector('#xab-fab');
+    await page.goto('https://x.com' + at); await page.waitForSelector('article'); await page.waitForSelector('#xab-fab', { state: 'attached' });
     if (phone) await page.evaluate(() => {
       const add = (id, css, where) => { const d = document.createElement('div'); d.dataset.stand = id; d.style.cssText = css; where.prepend(d); };
       add('top bar', 'position:sticky;top:0;z-index:3;align-self:stretch;height:106px;background:#eee', document.querySelector('main'));
@@ -43,9 +45,20 @@ for (const [name, device] of Object.entries(devices)) {
     await page.waitForTimeout(1200);
     const top = await state();
     await shot(at.split('/').join('_') + '-top');
-    if (!top.ids.includes('xab-fab') || !top.ids.includes('fc-reload')) fail(at + ' top, buttons missing', top.ids);
+    if (!top.ids.includes('fc-menu')) fail(at + ' top, no floating button', top.ids);
     if (top.cut.length) fail(at + ' top, not reachable', top.cut);
-    if (phone && top.over.length) fail(at + ' top, covers', top.over);
+    // The button may lie on a post (owner 2027-01-02), never on X's own boxes; the dropdown
+    // menu hides the rest of the buttons and opens inside the window.
+    if (top.over.length) fail(at + ' top, covers X', top.over);
+    const menu = await page.evaluate(() => {
+      const pop = document.getElementById('fc-menu-pop');
+      document.getElementById('fc-menu').click();
+      const r = pop.getBoundingClientRect();
+      const items = [...pop.querySelectorAll('button')].filter((e) => e.checkVisibility()).map((e) => e.id);
+      document.getElementById('fc-menu').click();
+      return { items, inView: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 };
+    });
+    if (menu.items.length < 2 || !menu.inView) fail(at + ' top, menu', menu);
     if (phone && top.wide) fail(at + ' sideways scroll', true);
     if (!phone && (top.right !== 8 || top.bottom !== 124)) fail(at + ' desktop strip moved', top);
     // Down the page.
@@ -53,7 +66,7 @@ for (const [name, device] of Object.entries(devices)) {
     await page.waitForTimeout(700);
     const down = await state();
     await shot(at.split('/').join('_') + '-down');
-    if (phone && down.over.length) fail(at + ' scrolled, covers', down.over);
+    if (down.over.length) fail(at + ' scrolled, covers X', down.over);
 
     // The viewer opens over the page, by address change only; the Aa panel was open.
     for (const kind of ['photo', 'video', 'mediaviewer']) {

@@ -54,11 +54,6 @@ export default defineManifest({
     run_at: 'document_start',
     all_frames: true,
   }, {
-    // Shared "Đáng xem" list, off until switched on.
-    js: ['public/x-dang-xem.js'],
-    matches: ['https://x.com/*', 'https://twitter.com/*'],
-    run_at: 'document_idle',
-  }, {
     // Shared: every post in Vietnamese, also in the post dialog's frame.
     js: ['public/x-dich.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
@@ -92,10 +87,6 @@ export default defineManifest({
     // Self-update button (popup -> update.html): version + file list on the dist server.
     'http://minhtu-m5max-64gb.netbird.selfhosted/*',
     'http://192.168.8.180/*',
-    // "Đáng xem" (src/shared/ai.ts): a picked post's public replies and its README. The model's own
-    // address is private: scripts/own.mjs adds it to the owner's copies.
-    'https://api.fxtwitter.com/*',
-    'https://raw.githubusercontent.com/*',
   ],
   side_panel: {
     default_path: 'src/sidepanel/index.html',

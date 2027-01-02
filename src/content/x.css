@@ -191,42 +191,50 @@ html.fc-home [data-fc-hdr] {
 }
 [data-fc-vi="late"] { color: #71767b; font-size: 13px; }
 
-/* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and
-   the userscript text panel (#xab-fab) are icon-only soft-corner squares with one
-   style. Phones and touch screens: a row in the page itself, see below. Elsewhere: one
-   VERTICAL strip on the right side of the window, with padding to
-   the bottom. Pure CSS, no measuring: it sits ABOVE X's Grok + Chat cluster (top edge
-   113 px from the bottom, 46 px circles at right 17 px; read off the owner's 1600x943 screenshot,
-   assumed 1 screenshot px = 1 CSS px) with a gap; low
-   windows move the strip left of that cluster. z-index 1 and first in <body>: below X's own
-   buttons, Chat box and menus (assumed to be stacked higher, not checked on real x.com), so
-   X's buttons always stay on top and clickable. Not gated by html.fc-home: #xab-fab shows on every page. */
+/* Floating button (owner 2027-01-02: the strip of buttons covered the view): ONE round
+   button (#fc-menu) with the rest of the buttons (#fc-reload, #fc-layout, #fc-gridtoggle,
+   #fc-navtoggle, #xab-fab) hidden inside a dropdown menu (#fc-menu-pop) that
+   opens above it. Icon-only soft-corner squares, one style. Phones and touch screens:
+   bottom-LEFT, above X's BottomBar (53 px), not bottom-right where X's compose button is;
+   elsewhere: bottom-right ABOVE X's Grok + Chat cluster (top edge 113 px from the bottom,
+   46 px circles at right 17 px; read off the owner's 1600x943 screenshot, assumed 1
+   screenshot px = 1 CSS px); low windows move the button left of that cluster. Pure CSS,
+   no measuring. z-index 1 and first in <body>: below X's own buttons, Chat box and menus
+   (assumed to be stacked higher, not checked on real x.com), so X's buttons always stay on
+   top and clickable. Not gated by html.fc-home: #xab-fab shows on every page. */
 #fc-fabbar {
   position: fixed;
   right: 8px;
   bottom: calc(124px + env(safe-area-inset-bottom, 0px));
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
 }
-#fc-fabbar:empty { display: none; }
-@media (max-height: 440px) { #fc-fabbar { right: 72px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }
-/* Phone, and touch screens of any width: posts fill the screen, so a floating button always
-   covers one. The buttons are a row at the top of the page: it pushes X down and scrolls away. */
+#fc-menu-pop {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #16181c;
+  border: 1px solid #2f3336;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .5);
+}
+#fc-fabbar.fc-menu-open #fc-menu-pop { display: flex; }
+@media (max-height: 440px) and (pointer: fine) { #fc-fabbar { right: 72px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }
+/* Phone, and touch screens of any width: the button is bottom-left (owner), clear of X's
+   BottomBar; the menu opens above it. */
 @media (max-width: 599px), (pointer: coarse) {
   #fc-fabbar {
-    position: static;
-    flex-direction: row;
-    justify-content: flex-end;
-    align-items: center;
-    box-sizing: border-box;
-    height: 48px;
-    padding: 0 8px;
+    right: auto;
+    left: 8px;
+    bottom: calc(61px + env(safe-area-inset-bottom, 0px));
   }
+  #fc-menu-pop { right: auto; left: 0; }
 }
-/* X's photo / video viewer is open. The row keeps its place, so the page behind does not move. */
+/* X's photo / video viewer is open. The button keeps its place, so the page behind does not move. */
 html.fc-media #fc-fabbar,
 html.fc-media #xab-panel {
   visibility: hidden !important;
@@ -246,8 +254,8 @@ html.fc-media #xab-panel {
   border: 1px solid #2f3336;
   box-shadow: 0 4px 20px rgba(0, 0, 0, .5);
 }
-@media (max-width: 500px) { #xab-panel { bottom: 61px; max-height: calc(100vh - 69px); } }
-@media (max-height: 440px) { #xab-panel { right: 124px; } }
+@media (max-width: 599px), (pointer: coarse) { #xab-panel { right: 70px; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); max-height: calc(100vh - 77px); } }
+@media (max-height: 440px) and (pointer: fine) { #xab-panel { right: 124px; } }
 #fc-reload { order: 0; }
 #fc-layout { order: 1; }
 #fc-gridtoggle { order: 2; }
@@ -257,6 +265,7 @@ html.fc-media #xab-panel {
 #fc-layout,
 #fc-gridtoggle,
 #fc-navtoggle,
+#fc-menu,
 #xab-fab {
   display: inline-flex;
   align-items: center;
@@ -286,6 +295,7 @@ html.fc-media #xab-panel {
 #fc-layout:hover,
 #fc-gridtoggle:hover,
 #fc-navtoggle:hover,
+#fc-menu:hover,
 #xab-fab:hover {
   background: #1a8cd8;
 }
@@ -431,130 +441,3 @@ html.fc-read [data-fc-quote] {
 }
 @keyframes fc-pv-spin { to { transform: rotate(360deg); } }
 @keyframes fc-pv-show { to { opacity: 1; } }
-
-/* "Đáng xem" (public/x-dang-xem.js): its button, first in the strip, and its list. */
-#dx-open {
-  position: relative;
-  order: -1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  color: #fff;
-  background: #1d9bf0;
-  cursor: pointer;
-}
-#dx-open:hover { background: #1a8cd8; }
-#dx-open[hidden] { display: none; }
-body > #dx-open { position: fixed; right: 8px; bottom: 124px; z-index: 1; }
-#dx-open span {
-  position: absolute;
-  top: -6px;
-  left: -8px;
-  min-width: 20px;
-  box-sizing: border-box;
-  padding: 0 5px;
-  border-radius: 10px;
-  font: 700 12px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  color: #fff;
-  background: #0f1419;
-}
-#dx-open span:empty { display: none; }
-
-#dx-panel {
-  --dx-bg: #fff;
-  --dx-text: #0f1419;
-  --dx-dim: #536471;
-  --dx-line: rgba(128, 128, 128, 0.25);
-  --dx-accent: #0a6ebd;
-  --dx-soft: #f2f6fa;
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  outline: 0;
-  color: var(--dx-text);
-  background: var(--dx-bg);
-  font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-#dx-panel.dx-dark { --dx-bg: #000; --dx-text: #e7e9ea; --dx-dim: #8b98a5; --dx-accent: #6bc1ff; --dx-soft: #16191d; color-scheme: dark; }
-#dx-panel p, #dx-panel h1, #dx-panel ol { margin: 0; padding: 0; }
-/* Phone first: one column, edge to edge. */
-#dx-panel > header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 12px;
-  padding: 10px 16px;
-  padding-top: max(10px, env(safe-area-inset-top));
-  border-bottom: 1px solid var(--dx-line);
-  background: var(--dx-bg);
-}
-#dx-panel h1 { flex: 1; font-size: 22px; line-height: 1.3; }
-.dx-count { order: 1; flex: 0 0 100%; color: var(--dx-dim); font-size: 14px; font-variant-numeric: tabular-nums; }
-.dx-close, .dx-go {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--dx-line);
-  border-radius: 10px;
-  color: inherit;
-  background: none;
-  font: inherit;
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-}
-.dx-close:hover, .dx-go:hover { background: var(--dx-line); }
-#dx-panel ol { display: grid; grid-template-columns: minmax(0, 1fr); padding-bottom: calc(48px + env(safe-area-inset-bottom)); list-style: none; }
-.dx-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; border-bottom: 8px solid var(--dx-line); }
-#dx-panel :focus-visible { outline: 2px solid var(--dx-accent); outline-offset: 2px; }
-.dx-who { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; }
-.dx-by { color: var(--dx-dim); overflow-wrap: anywhere; }
-.dx-by b { color: var(--dx-text); }
-.dx-why { grid-column: 1 / -1; color: var(--dx-accent); font-size: 14px; font-weight: 600; }
-.dx-why:empty { display: none; }
-.dx-text { white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
-.dx-text a { color: var(--dx-accent); }
-#dx-panel .dx-quote { margin-top: 12px; padding-left: 12px; border-left: 3px solid var(--dx-line); }
-.dx-wait { color: var(--dx-dim); font-size: 14px; }
-.dx-goc { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; }
-.dx-pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; align-items: start; }
-.dx-pics img { display: block; max-width: 100%; max-height: 70vh; border-radius: 10px; }
-.dx-viet { padding-top: 16px; border-top: 1px solid var(--dx-line); }
-.dx-xet { display: grid; align-content: start; gap: 12px; padding: 14px 16px; border-radius: 12px; background: var(--dx-soft); }
-.dx-note { overflow-wrap: anywhere; }
-.dx-note b { display: block; color: var(--dx-accent); font-size: 14px; font-weight: 600; }
-#dx-panel .dx-none { padding: 16px; color: var(--dx-dim); }
-/* Tablet: the original beside its translation, the analysis under both. */
-@media (min-width: 700px) {
-  #dx-panel > header { padding-inline: 24px; }
-  #dx-panel h1 { flex: none; }
-  .dx-count { order: 0; flex: 1; font-size: inherit; }
-  #dx-panel ol { gap: 16px; padding: 16px 24px 48px; }
-  .dx-card { gap: 16px 28px; padding: 18px 20px; border: 1px solid var(--dx-line); border-radius: 14px; }
-  .dx-card[data-parts="2"], .dx-card[data-parts="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dx-who, .dx-card[data-parts="3"] .dx-xet { grid-column: 1 / -1; }
-  .dx-viet { padding-top: 0; border-top: 0; }
-  .dx-card[data-parts="3"] .dx-xet { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dx-card[data-parts="3"] .dx-xet > .dx-wait { grid-column: 1 / -1; }
-  /* With no AI the original stands alone: its pictures take the other half. */
-  .dx-card[data-parts="1"] .dx-goc { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
-}
-/* Wide: original, translation and analysis side by side over the full width. */
-@media (min-width: 1200px) {
-  .dx-card[data-parts="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dx-card[data-parts="3"] .dx-xet { grid-column: auto; grid-template-columns: minmax(0, 1fr); align-self: start; }
-}
-@media (min-width: 1900px) { #dx-panel { font-size: 18px; } }

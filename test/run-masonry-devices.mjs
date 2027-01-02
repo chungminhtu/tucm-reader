@@ -3,7 +3,7 @@
 // USERSCRIPT=<file> runs another build (the clone-based 1.2.51 fails here).
 import { devices } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwright/index.mjs';
 import path from 'node:path';
-import { launch, look, open, root } from './grid-harness.mjs';
+import { launch, look, open, root, tapFab } from './grid-harness.mjs';
 
 const out = path.join(root, 'artifacts/videos-devices');
 const browser = await launch();
@@ -20,8 +20,8 @@ async function run(name, device, fn) {
 
 await run('ipadPortrait', devices['iPad Mini'], async (page) => {
   const def = await look(page);
-  await page.tap('#xab-fab'); await page.selectOption('#xab-cols-tablet', '3'); await page.waitForTimeout(800);
-  await page.tap('#xab-fab'); await page.waitForTimeout(300);
+  await tapFab(page, 'xab-fab'); await page.selectOption('#xab-cols-tablet', '3'); await page.waitForTimeout(800);
+  await tapFab(page, 'xab-fab'); await page.waitForTimeout(300);
   const after = await look(page);
   return { def, after, pass: good(def, 2) && good(after, 3) };
 });
@@ -116,7 +116,7 @@ await run('notInterested', desktop, async (page) => {
 });
 
 await run('rows', desktop, async (page) => {
-  await page.click('#fc-layout'); await page.waitForTimeout(600);
+  await tapFab(page, 'fc-layout'); await page.waitForTimeout(600);
   const tops = await page.evaluate(() => [...document.querySelectorAll('[data-fc-host] > *')].filter((c) => c.querySelector('article') && c.offsetParent && !c.hasAttribute('data-joined') && !c.hasAttribute('data-xab-hidden')).slice(0, 6).map((c) => Math.round(c.firstElementChild.getBoundingClientRect().top)));
   const s = await look(page);
   return { tops, s, pass: tops[0] === tops[1] && tops[2] === tops[3] && tops[4] === tops[5] && tops[2] > tops[0] && s.overlaps === 0 && s.miss === 0 };
@@ -149,9 +149,9 @@ await run('composer', desktop, async (page) => {
     return { marked: !!c, composerH: comp ? comp.offsetHeight : -1, avatarH: q('[data-testid="composerAvatar"]'), toolBarH: q('[data-testid="toolBar"]'), postH: q('[data-testid="PostButton"]'), tabsH: tabs ? tabs.offsetHeight : -1, hostTop: sec ? Math.round(sec.getBoundingClientRect().top) : -1 };
   });
   const on = await st();
-  await page.click('#fc-gridtoggle'); await page.waitForTimeout(500);
+  await tapFab(page, 'fc-gridtoggle'); await page.waitForTimeout(500);
   const off = await st();
-  await page.click('#fc-gridtoggle'); await page.waitForTimeout(500);
+  await tapFab(page, 'fc-gridtoggle'); await page.waitForTimeout(500);
   await page.evaluate(() => {
     const old = document.getElementById('composer'), d = document.createElement('div');
     d.id = 'composer'; d.style.height = '116px';
@@ -181,11 +181,11 @@ await run('sidebarToggle', desktop, async (page) => {
     return { left: Math.round(h.left), width: Math.round(h.width), header: getComputedStyle(hdr).display };
   });
   const before = await geom();
-  await page.click('#fc-navtoggle'); await page.waitForTimeout(600);
+  await tapFab(page, 'fc-navtoggle'); await page.waitForTimeout(600);
   const hidden = await geom(); const s = await look(page);
   await page.reload(); await page.waitForTimeout(2000);
   const kept = await geom();
-  await page.click('#fc-navtoggle'); await page.waitForTimeout(600);
+  await tapFab(page, 'fc-navtoggle'); await page.waitForTimeout(600);
   const restored = await geom();
   return { before, hidden, s, kept, restored, pass: before.header !== 'none' && hidden.header === 'none' && hidden.left === 0 && hidden.width > before.width && kept.header === 'none' && restored.header !== 'none' && restored.left > 0 && good(s, 3) };
 });
@@ -193,10 +193,15 @@ await run('sidebarToggle', desktop, async (page) => {
 // The button must show whenever X shows its left rail: also with a BottomBar node in
 // the page, and in a narrow window that still has the icon rail.
 await run('sidebarButtonShown', desktop, async (page) => {
-  const seen = () => page.evaluate(() => {
-    const b = document.getElementById('fc-navtoggle'), r = b.getBoundingClientRect();
-    return r.width > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === b;
-  });
+  const seen = async () => {
+    const isOpen = await page.evaluate(() => document.getElementById('fc-fabbar').classList.contains('fc-menu-open'));
+    if (!isOpen) await page.click('#fc-menu');
+    await page.waitForTimeout(80);
+    return page.evaluate(() => {
+      const b = document.getElementById('fc-navtoggle'), r = b.getBoundingClientRect();
+      return r.width > 0 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === b;
+    });
+  };
   await page.evaluate(() => { const d = document.createElement('div'); d.dataset.testid = 'BottomBar'; document.body.append(d); });
   await page.waitForTimeout(1500); const withBottomBar = await seen();
   await page.evaluate(() => document.querySelector('[data-testid="BottomBar"]').remove());
@@ -257,7 +262,7 @@ await run('articleDialog', { viewport: { width: 2056, height: 1000 } }, async (p
   const frame = page.frames().find((f) => /\/status\/1003$/.test(f.url()));
   const s = frame && await frame.evaluate(() => ({ col: document.querySelector('[data-testid="primaryColumn"]').offsetWidth, text: document.querySelector('[data-testid="twitterArticleRichTextView"]').offsetWidth, over: document.documentElement.scrollWidth > innerWidth }));
   await page.screenshot({ path: path.join(root, 'artifacts/article-dialog-2056.png') });
-  await page.click('#fc-dialog-close'); await page.click('#xab-fab'); await page.fill('#xab-dialog-w', '1200'); await page.click('#xab-fab');
+  await page.click('#fc-dialog-close'); await tapFab(page, 'xab-fab'); await page.fill('#xab-dialog-w', '1200'); await tapFab(page, 'xab-fab');
   await page.click('#card [data-testid="article-cover-image"]'); await page.waitForTimeout(1000);
   const set = await page.evaluate(() => document.getElementById('fc-dialog').offsetWidth);
   return { ...s, set, path: new URL(page.url()).pathname, pass: !!s && s.col === 898 && s.text >= 850 && set === 1200 && !s.over && page.url().endsWith('/home') };
@@ -274,7 +279,7 @@ await run('joinedPosts', { viewport: { width: 1900, height: 1000 } }, async (pag
   await page.screenshot({ path: path.join(root, 'artifacts/joined-posts.png') });
   await page.mouse.move(900, 500); for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, 450); await page.waitForTimeout(120); }
   await page.waitForTimeout(500); r.scrolled = await pairs(); r.look = await look(page);
-  await page.click('#fc-layout'); await page.waitForTimeout(500); r.rows = await pairs(); r.rowsOverlaps = (await look(page)).overlaps;
+  await tapFab(page, 'fc-layout'); await page.waitForTimeout(500); r.rows = await pairs(); r.rowsOverlaps = (await look(page)).overlaps;
   const good = (l) => l.length > 1 && l.every((x) => x[1] === 0 && Math.abs(x[2]) <= 1);
   return { ...r, pass: good(r.masonry) && good(r.scrolled) && good(r.rows) && r.marks[0] === r.marks[1] && r.look.overlaps === 0 && r.look.cols > 2 && r.rowsOverlaps === 0 };
 });
@@ -306,17 +311,17 @@ await run('dialogFallback', desktop, async (page) => {
 });
 
 await run('gridOff', desktop, async (page) => {
-  await page.click('#fc-gridtoggle'); await page.waitForTimeout(600);
+  await tapFab(page, 'fc-gridtoggle'); await page.waitForTimeout(600);
   const off = () => page.evaluate(() => ({ host: !!document.querySelector('[data-fc-host]'), w: document.querySelector('[data-testid="cellInnerDiv"]').offsetWidth, vars: document.querySelectorAll('[style*="--fc-y"]').length, side: document.querySelector('[data-testid="sidebarColumn"]').offsetWidth }));
   const a = await off(); await page.reload(); await page.waitForTimeout(2000); const b = await off();
-  await page.click('#fc-gridtoggle'); await page.waitForTimeout(800); const on = await look(page);
+  await tapFab(page, 'fc-gridtoggle'); await page.waitForTimeout(800); const on = await look(page);
   const plain = (s) => !s.host && s.w === 600 && s.vars === 0 && s.side === 350;
   return { a, b, pass: plain(a) && plain(b) && good(on, 2) };
 });
 
 // Profile page (@user) and its tabs (with_replies, reposts, media): X's profile timeline
-// gets the same grid as home, sidebar hidden, grid toggle shown; desktop buttons are
-// the same right-side strip with bottom padding.
+// gets the same grid as home, sidebar hidden, grid toggle shown; desktop buttons are the
+// same one button bottom-right, the menu opens above it.
 await run('profile', desktop, async (page) => {
   const tabs = {};
   for (const path of ['/u', '/u/with_replies', '/u/reposts', '/u/media']) {
@@ -333,14 +338,18 @@ await run('profile', desktop, async (page) => {
     tabs[path] = { s, meta, pass: good(s, 2) && /fc-home/.test(meta.cls) && meta.side === 0 && meta.nav > 0 && meta.toggle !== 'none' && meta.path === path };
   }
   const bar = await page.evaluate(() => {
-    const b = document.getElementById('fc-fabbar'), r = b.getBoundingClientRect();
-    const btns = [...b.querySelectorAll('button')].map((e) => { const q = e.getBoundingClientRect(); return { id: e.id, x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) }; }).filter((q) => q.w > 0 && q.h > 0).sort((a, c) => a.y - c.y);
-    return { dir: getComputedStyle(b).flexDirection, bottom: Math.round(innerHeight - r.bottom), iw: innerWidth, btns };
+    const trig = document.getElementById('fc-menu').getBoundingClientRect();
+    return { right: Math.round(innerWidth - trig.right), bottom: Math.round(innerHeight - trig.bottom), w: Math.round(trig.width), h: Math.round(trig.height), closed: getComputedStyle(document.getElementById('fc-menu-pop')).display === 'none' };
   });
-  const strip = bar.dir === 'column' && bar.bottom >= 4 && bar.btns.length >= 2 &&
-    bar.btns.every((x) => Math.abs(x.x + x.w - (bar.btns[0].x + bar.btns[0].w)) <= 2 && x.x + x.w <= bar.iw) &&
-    bar.btns.every((x, i, a) => i === 0 || x.y >= a[i - 1].y + a[i - 1].h);
-  return { tabs, bar, pass: Object.values(tabs).every((t) => t.pass) && strip };
+  await page.click('#fc-menu');
+  const menu = await page.evaluate(() => {
+    const pop = document.getElementById('fc-menu-pop'), items = [...pop.querySelectorAll('button')].map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+    const trig = document.getElementById('fc-menu').getBoundingClientRect();
+    return { n: items.length, column: items.every((q, i, a) => i === 0 || Math.abs(q.left - a[0].left) <= 2), above: items.every((q) => q.bottom <= trig.top + 1), inView: items.every((q) => q.left >= 0 && q.right <= innerWidth && q.top >= 0 && q.bottom <= innerHeight) };
+  });
+  await page.mouse.click(5, 5);
+  const strip = bar.closed && bar.right === 8 && bar.bottom === 124 && bar.w === 40 && bar.h === 40 && menu.n >= 2 && menu.column && menu.above && menu.inView;
+  return { tabs, bar, menu, pass: Object.values(tabs).every((t) => t.pass) && strip };
 });
 
 await browser.close();

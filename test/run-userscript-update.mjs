@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { root } from './grid-harness.mjs';
+import { root, tapFab } from './grid-harness.mjs';
 
 const cache = path.join(os.homedir(), '.cache/tucm-browsers'), VM = path.join(cache, 'violentmonkey');
 const chrome = path.join(cache, 'cft-124/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
@@ -83,7 +83,7 @@ async function run(name) {
   if (name === 'isolated') {
     release(1); await page.evaluate(() => localStorage.clear());
     s = await visit(); const dot = await page.locator('#xab-update-dot').isVisible().catch(() => false);
-    await page.click('#xab-fab'); await wait(400); await page.screenshot({ path: path.join(root, 'artifacts/update-notice.png') });
+    await tapFab(page, 'xab-fab'); await wait(400); await page.screenshot({ path: path.join(root, 'artifacts/update-notice.png') });
     const text = await page.locator('#xab-update').textContent();
     await page.click('#xab-update'); await wait(1000); const opened = hub.asked.includes(LINK); // Chrome takes a .user.js as a download, the new tab stays blank
     ok('tells', s.v === N && s.loads === 1 && !fresh(s) && dot && text.endsWith(' ' + next(1)) && opened, { s, dot, text, opened });
@@ -91,7 +91,7 @@ async function run(name) {
     s = await visit(); ok('tellsAgainWithoutAsking', !s.got.includes('latest') && await page.locator('#xab-update-dot').isVisible(), s);
   } else {
     // A setting made in the installed version is still there in every later one.
-    await page.click('#xab-fab'); await page.fill('#xab-size', '23'); await page.locator('#xab-size').dispatchEvent('input'); await wait(300);
+    await tapFab(page, 'xab-fab'); await page.fill('#xab-size', '23'); await page.locator('#xab-size').dispatchEvent('input'); await wait(300);
     const size = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="tweetText"]')).fontSize);
     release(1); s = await visit(); ok('oneRefresh', s.v === next(1) && s.loads === 2, s);
     s = await visit(); ok('noLoop', s.v === next(1) && s.loads === 1 && !fresh(s), s);
@@ -105,10 +105,10 @@ async function run(name) {
     release(4, (t) => t + '\n)('); s = await visit(); ok('brokenCode', s.v === next(2) && s.loads === 1 && fresh(s), s);
     s = await visit(); ok('brokenCodeOnce', s.v === next(2) && !fresh(s), s);
     // No network, then a slow GitHub: the saved version shows just as fast.
-    const shown = async () => { const t = Date.now(); await page.goto('https://x.com/home'); await page.waitForSelector('#xab-fab'); return Date.now() - t; };
+    const shown = async () => { const t = Date.now(); await page.goto('https://x.com/home'); await page.waitForSelector('#xab-fab', { state: 'attached' }); return Date.now() - t; };
     hub.net = false; s = await visit(); ok('offline', s.v === next(2) && s.loads === 1, s);
     if (name !== 'manager') {
-      await page.click('#xab-fab'); const bad = [];
+      await tapFab(page, 'xab-fab'); const bad = [];
       for (const f of FONTS) {
         await page.selectOption('#xab-font', f); await wait(400);
         const t = await page.evaluate(() => [document.getElementById('xab-font-status').textContent, getComputedStyle(document.querySelector('[data-testid="tweetText"]')).fontFamily]);

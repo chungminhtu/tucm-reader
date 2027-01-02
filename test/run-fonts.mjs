@@ -4,7 +4,7 @@ import { chromium } from '/Volumes/DATA/TOOLS/x-adblock-edge/node_modules/playwr
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { chromePath, launch, open, root } from './grid-harness.mjs';
+import { chromePath, launch, open, root, tapFab } from './grid-harness.mjs';
 
 const out = path.join(root, 'artifacts/videos-fonts');
 const FONTS = ['Lexend Deca', 'Plus Jakarta Sans', 'Manrope', 'Tilt Neon', 'Alata', 'Zalando Sans', 'Geologica', 'Readex Pro', 'Literata'];
@@ -15,7 +15,7 @@ const checks = {}, info = {};
 {
   const browser = await launch();
   const { page, errors, close } = await open(browser, out, { viewport: { width: 1440, height: 900 } }, "window.GM_registerMenuCommand = (n, fn) => { window.__gmCalls = (window.__gmCalls || 0) + 1; window.__gmFn = fn; };");
-  await page.click('#xab-fab');
+  await tapFab(page, 'xab-fab');
   const state = () => page.evaluate(() => ({
     faces: [...document.fonts].map((f) => f.family.replace(/["']/g, '') + ' ' + f.weight + ' ' + f.status),
     fam: getComputedStyle(document.querySelector('[data-testid="tweetText"]')).fontFamily,
@@ -44,7 +44,7 @@ const checks = {}, info = {};
   const browser = await launch();
   const { page, close } = await open(browser, out, { viewport: { width: 1280, height: 900 } }, "for (const k of ['GM_xmlhttpRequest', 'GM_getValue', 'GM_setValue', 'GM_registerMenuCommand', 'GM']) { try { delete window[k]; } catch (_) {} Object.defineProperty(window, k, { get: () => undefined, set() {} }); }");
   const asked = []; await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => { asked.push(r.request().url()); return r.abort(); });
-  await page.click('#xab-fab');
+  await tapFab(page, 'xab-fab');
   const bad = [];
   for (const f of [...FONTS, 'Bookerly']) {
     const real = f === 'Bookerly' ? 'Literata' : f;
@@ -63,11 +63,11 @@ const checks = {}, info = {};
 {
   const browser = await launch();
   const { page, close } = await open(browser, out, { viewport: { width: 1440, height: 900 } }, "window.GM_registerMenuCommand = (n, fn) => { window.__gmCalls = (window.__gmCalls || 0) + 1; window.__gmFn = fn; };");
-  await page.waitForSelector('#xab-fab');
-  for (let i = 0; i < 3; i++) { await page.click('#xab-fab'); await page.waitForTimeout(300); await page.click('#xab-fab'); await page.waitForTimeout(300); }
+  await page.waitForSelector('#xab-fab', { state: 'attached' });
+  for (let i = 0; i < 3; i++) { await tapFab(page, 'xab-fab'); await page.waitForTimeout(300); await tapFab(page, 'xab-fab'); await page.waitForTimeout(300); }
   await page.evaluate(() => localStorage.setItem('xab-chrome-store-v1', JSON.stringify({ fontSize: 24 })));
   await page.waitForTimeout(300);
-  await page.click('#xab-fab'); await page.waitForTimeout(400);
+  await tapFab(page, 'xab-fab'); await page.waitForTimeout(400);
   const r = await page.evaluate(() => ({ calls: window.__gmCalls, fabs: document.querySelectorAll('#xab-fab').length, panels: document.querySelectorAll('#xab-panel').length, size: document.getElementById('xab-size').value }));
   info.panelBuildOnce = r;
   checks.panelBuildOnce = r.calls === 1 && r.fabs === 1 && r.panels === 1 && r.size === '24';
@@ -95,16 +95,16 @@ const checks = {}, info = {};
   // Panel saves only the changed key: store out-of-range weight / letter spacing, change only size.
   await set({ fontWeight: 800, letterSpacing: 3, fontSize: 16 });
   await page.reload(); await page.waitForTimeout(2000);
-  await page.waitForSelector('#xab-fab', { timeout: 10000 });
-  await page.click('#xab-fab'); await page.waitForTimeout(300);
+  await page.waitForSelector('#xab-fab', { timeout: 10000, state: 'attached' });
+  await tapFab(page, 'xab-fab'); await page.waitForTimeout(300);
   await page.fill('#xab-size', '20'); await page.locator('#xab-size').dispatchEvent('input'); await page.waitForTimeout(400);
   const stored = await sw.evaluate(() => chrome.storage.local.get(['fontWeight', 'letterSpacing', 'fontSize']));
   info.panelOnlyKey = stored;
   checks.panelOnlyKey = stored.fontWeight === 800 && stored.letterSpacing === 3 && stored.fontSize === 20;
-  await page.click('#xab-fab'); await page.waitForTimeout(300); // close again for the next panel test
+  await tapFab(page, 'xab-fab'); await page.waitForTimeout(300); // close again for the next panel test
   // Aa panel in the extension (real chrome.storage): change every control, check computed style, then reload.
-  await page.waitForSelector('#xab-fab', { timeout: 10000 });
-  await page.click('#xab-fab');
+  await page.waitForSelector('#xab-fab', { timeout: 10000, state: 'attached' });
+  await tapFab(page, 'xab-fab');
   const computed = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector('[data-testid="tweetText"]')); return { fam: c.fontFamily, size: c.fontSize, weight: c.fontWeight, lh: c.lineHeight, ls: c.letterSpacing }; });
   const panelSet = async (id, v, type) => { if (type === 'select') await page.selectOption(id, v); else { await page.fill(id, String(v)); await page.locator(id).dispatchEvent('input'); } await page.waitForTimeout(300); };
   await panelSet('#xab-font', 'Geologica', 'select');

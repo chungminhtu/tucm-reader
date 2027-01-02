@@ -389,6 +389,10 @@
       }
       return;
     }
+    // The reader's menu is open: x-masonry's own handler takes the click (closes the menu and
+    // swallows it). In the userscript that handler runs AFTER this one (build.py defers
+    // startMasonry until the body exists), so this one must let the click through.
+    if (document.documentElement.classList.contains('fc-menu-open')) return;
     var url = e.isTrusted && postUrl(e);
     if (!url) return;
     e.preventDefault(); e.stopImmediatePropagation();

@@ -194,14 +194,6 @@ function initXCols(): void {
   })
 }
 
-// "Đáng xem" (public/x-dang-xem.js reads the key and turns on or off at once).
-function initDangXem(): void {
-  const box = document.getElementById('dang-xem-toggle') as HTMLInputElement | null
-  if (!box || !isStorageAvailable()) return
-  chrome.storage.local.get({ xDangXem: false }, (res) => { box.checked = res.xDangXem === true })
-  box.addEventListener('change', () => { chrome.storage.local.set({ xDangXem: box.checked }) })
-}
-
 async function initPopup() {
   let settings: FontSettings
   try {
@@ -266,13 +258,6 @@ async function initPopup() {
       </div>
     </div>
     <div class="main-content">
-      <label class="feature-toggle">
-        <input type="checkbox" class="feature-toggle-input" id="dang-xem-toggle" />
-        <span class="feature-toggle-label">
-          <span class="feature-toggle-title">Đáng xem on X</span>
-          <span class="feature-toggle-description">The posts worth reading, best first. Open with the star button on the X home page.</span>
-        </span>
-      </label>
       <section class="site-control-section">
         <div class="site-status ${statusClass}">
           <div class="site-status-icon">${statusIcon}</div>
@@ -321,7 +306,6 @@ async function initPopup() {
 
   setTypographyControlsEnabled(settings.features.typography && (domainAllowed || currentHost === 'x.com' || currentHost === 'twitter.com'))
   initXCols()
-  initDangXem()
   document.getElementById('update-btn')?.addEventListener('click', () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('update.html') })
   })
