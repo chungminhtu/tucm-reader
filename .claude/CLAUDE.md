@@ -2,11 +2,11 @@
 
 Mục tiêu: không bao giờ tuyên bố “đã sửa” khi chưa build thật và chạy test thật.
 
-- Nguồn duy nhất: `public/x-masonry.js`, `public/x-adblock.js`, `public/x-panel.js`, `public/x-dialog.js`, `src/content/x.css`. Hai đích: extension (crxjs) và userscript Tampermonkey; sửa file chung thì cả hai phải được build.
+- Nguồn duy nhất: `public/x-masonry.js`, `public/x-adblock.js`, `public/x-panel.js`, `public/x-dialog.js`, `public/x-dang-xem.js`, `src/content/x.css`. Hai đích: extension (crxjs) và userscript Tampermonkey; sửa file chung thì cả hai phải được build.
 - Mỗi thay đổi code:
   1. Tăng `version` trong `package.json`.
   2. `npm run build` và `python3 userscript/build.py`.
-  3. Chạy đủ suite: `run-adblock`, `run-masonry-mobile`, `run-masonry-devices`, `run-fonts`, `run-frame`, `run-dialog-speed`, `run-grid-gaps`, `run-userscript-update`, `run-sites`, `run-autoupdate`.
+  3. Chạy đủ suite: `run-adblock`, `run-masonry-mobile`, `run-masonry-devices`, `run-fonts`, `run-frame`, `run-dialog-speed`, `run-grid-gaps`, `run-userscript-update`, `run-sites`, `run-dang-xem`, `run-autoupdate`.
   4. Commit đúng file đã sửa, push, rồi `node scripts/deploy.mjs`.
 - Không sửa test/fixture để “làm cho pass” thay vì sửa lỗi thật; nếu phải sửa fixture, ghi rõ lý do trong `HANDOFF.md`.
 - Test fixture (`test/x-fixture.html`) KHÔNG phải x.com thật: kết luận về hành vi thật phải ghi rõ “chưa kiểm chứng trên x.com thật” khi không có profile đăng nhập.

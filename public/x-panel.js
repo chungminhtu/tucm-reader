@@ -5,11 +5,11 @@
   if (window.top !== window) return; // not inside the post dialog
   // Only families that ship the Google Fonts "vietnamese" subset (checked 2026-11-11).
   const FONTS = ['Lexend Deca', 'Plus Jakarta Sans', 'Manrope', 'Tilt Neon', 'Alata', 'Zalando Sans', 'Geologica', 'Readex Pro', 'Literata', 'Bookerly'];
-  const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto', xDialogWidth: 900 };
+  const DEF = { fontFamily: 'Lexend Deca', fontSize: 16, fontWeight: 400, lineHeight: 1.5, letterSpacing: 0, xColsMobile: 1, xColsTablet: 2, xColsDesktop: 'auto', xDialogWidth: 900, xDangXem: false };
   const vi = /^vi/i.test((document.documentElement && document.documentElement.lang) || navigator.language || '');
   const T = vi
-    ? { font: 'Phông chữ', sys: 'Mặc định của X', size: 'Cỡ chữ', weight: 'Độ đậm', lh: 'Giãn dòng', ls: 'Giãn chữ', dw: 'Độ rộng bài mở', cols: 'Số cột', mobile: 'Điện thoại', tablet: 'Máy tính bảng', desktop: 'Máy tính', now: 'đang dùng', auto: 'Tự động', close: 'Đóng', update: 'Cập nhật script', install: 'Cài bản ', title: 'Cài đặt chữ' }
-    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', ls: 'Letter spacing', dw: 'Open post width', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', update: 'Update script', install: 'Install ', title: 'Text settings' };
+    ? { font: 'Phông chữ', sys: 'Mặc định của X', size: 'Cỡ chữ', weight: 'Độ đậm', lh: 'Giãn dòng', ls: 'Giãn chữ', dw: 'Độ rộng bài mở', cols: 'Số cột', mobile: 'Điện thoại', tablet: 'Máy tính bảng', desktop: 'Máy tính', now: 'đang dùng', auto: 'Tự động', close: 'Đóng', update: 'Cập nhật script', install: 'Cài bản ', title: 'Cài đặt chữ', dx: 'Bật Đáng xem' }
+    : { font: 'Font', sys: 'X default', size: 'Font size', weight: 'Weight', lh: 'Line height', ls: 'Letter spacing', dw: 'Open post width', cols: 'Columns', mobile: 'Phone', tablet: 'Tablet', desktop: 'Desktop', now: 'in use', auto: 'Auto', close: 'Close', update: 'Update script', install: 'Install ', title: 'Text settings', dx: 'Turn on Đáng xem' };
   function bucket() {
     const w = window.innerWidth;
     if (w < 600) return 'mobile';
@@ -60,6 +60,10 @@
     const lsV = el('b', { textContent: '' });
     const dw = el('input', { id: 'xab-dialog-w', type: 'range', min: 600, max: 1800, step: 50 });
     const dwV = el('b', { textContent: '' });
+    const dx = el('input', { id: 'xab-dang-xem', type: 'checkbox' }); dx.style.cssText = 'width:20px;height:20px;margin:0';
+    dx.addEventListener('change', () => chrome.storage.local.set({ xDangXem: dx.checked }));
+    const dxRow = el('label', {}, [el('span', { textContent: T.dx }), dx]);
+    dxRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;min-height:32px;margin:0 0 4px;font:600 13px system-ui,sans-serif;color:#e7e9ea';
     const colRows = COL_BUCKETS.map((c) => {
       const key = bucketKey(c.b);
       const s2 = el('select', { id: 'xab-cols-' + c.b }); s2.style.cssText = fieldCss;
@@ -141,7 +145,7 @@
     }, true);
     // A click inside the same-origin post dialog iframe never reaches this window.
     window.addEventListener('blur', () => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') panel.style.display = 'none'; });
-    panel.append(row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), row(T.ls, ls, lsV), row(T.dw, dw, dwV), ...colRows.map((r) => r.row), foot);
+    panel.append(dxRow, row(T.font, sel), fst, row(T.size, size, sizeV), row(T.weight, wt), row(T.lh, lh, lhV), row(T.ls, ls, lsV), row(T.dw, dw, dwV), ...colRows.map((r) => r.row), foot);
     let bar = document.getElementById('fc-fabbar');
     if (!bar) { bar = el('div', { id: 'fc-fabbar' }); document.body.insertBefore(bar, document.body.firstChild); }
     bar.appendChild(fab);
@@ -158,6 +162,7 @@
       wt.value = String(v.fontWeight);
       lh.value = v.lineHeight; lhV.textContent = ' ' + v.lineHeight;
       ls.value = v.letterSpacing || 0; lsV.textContent = ' ' + (v.letterSpacing || 0) + 'px';
+      dx.checked = v.xDangXem === true;
       dw.value = v.xDialogWidth; dwV.textContent = ' ' + v.xDialogWidth + 'px';
       colRows.forEach((r) => { r.sel.value = String(v[r.key]); });
       markBucket();

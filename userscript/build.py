@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ghép userscript Tampermonkey: public/x-adblock.js + shim + x.css + x-masonry.js + public/x-panel.js + public/x-dialog.js,
+"""Ghép userscript Tampermonkey: public/x-adblock.js + shim + x.css + x-masonry.js + public/x-panel.js + public/x-dialog.js + public/x-dang-xem.js,
 tất cả trong app(); userscript/update.js chọn chạy app() này hay bản mới hơn đã lưu.
 Chạy từ thư mục gốc repo: python3 userscript/build.py"""
 import json, os, re, time
@@ -26,6 +26,7 @@ body = f"""(() => {{
   else startMasonry();
 {rd('public/x-panel.js')}
 {rd('public/x-dialog.js')}
+{rd('public/x-dang-xem.js')}
   }}
 {rd('userscript/update.js')}
 }})();

@@ -1,4 +1,5 @@
 import mainScript from './content/main.ts?script&iife'
+import { deep, grade } from './shared/ai'
 import { siteHosts, sitePattern } from './shared/sites'
 
 // Background service worker - fetches Google Fonts CSS and converts font URLs to data URIs to bypass CSP
@@ -67,6 +68,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     })();
 
     return true; // Keep channel open for async response
+  }
+
+  // public/x-dang-xem.js. No value = no model: the page goes on with its word rules.
+  if (message.type === 'GRADE' || message.type === 'DEEP') {
+    (message.type === 'GRADE' ? grade(message.posts) : deep(message.post)).then((value) => sendResponse({ value }), () => sendResponse({}));
+    return true;
   }
 
   return false;

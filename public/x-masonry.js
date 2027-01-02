@@ -860,6 +860,7 @@
     if (chrome.storage && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener(function (changes, area) {
         if (area !== 'local') return;
+        if (Object.keys(changes).every(function (k) { return /^dx|^xDangXem$/.test(k); })) return; // x-dang-xem.js: no setting of the grid
         refreshTypography();
         if (changes.xLayout) loadLayoutMode();
         if (changes.xColsMobile || changes.xColsTablet || changes.xColsDesktop || changes.xGridOff || changes.xNavHidden) {

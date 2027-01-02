@@ -48,6 +48,11 @@ export default defineManifest({
     run_at: 'document_start', // its Esc and click listeners must come before X's
     all_frames: true, // Esc inside the dialog's frame
   }, {
+    // Shared "Đáng xem" list, off until switched on.
+    js: ['public/x-dang-xem.js'],
+    matches: ['https://x.com/*', 'https://twitter.com/*'],
+    run_at: 'document_idle',
+  }, {
     js: ['public/x-update.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',
@@ -75,6 +80,10 @@ export default defineManifest({
     // Self-update button (popup -> update.html): version + file list on the dist server.
     'http://minhtu-m5max-64gb.netbird.selfhosted/*',
     'http://192.168.8.180/*',
+    // "Đáng xem" (src/shared/ai.ts): a picked post's public replies and its README. The model's own
+    // address is private: scripts/own.mjs adds it to the owner's copies.
+    'https://api.fxtwitter.com/*',
+    'https://raw.githubusercontent.com/*',
   ],
   side_panel: {
     default_path: 'src/sidepanel/index.html',
