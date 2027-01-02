@@ -15,8 +15,9 @@ const temp = (n) => fs.mkdtempSync(path.join(os.tmpdir(), 'dx-' + n)), wait = (m
 const checks = {}, ok = (k, v, seen) => { checks[k] = !!v; if (!v) console.log('FAIL', k, JSON.stringify(seen)); };
 const GOOD = ['kiln_mau', 'studiosen_mau', 'agentlab_mau', 'pixeltho_mau'];
 const LONG = Array.from({ length: 14 }, (_, i) => `Step ${i + 1}: the part X hides behind Show more, with a fact to keep.`).join('\n') + '\nEND-OF-POST https://example.com/a/very/long/address/that/must/wrap/on/a/small/phone/screen/without/pushing/the/page';
-const model = { on: true, asked: [] };
+const model = { on: true, asked: [], dich: [] }; // dich: translations, which public/x-dich.js asks for with the list off too
 function answer(prompt) { // grades what the made-up good posts hold; a deep read gives the three lines; a translation is marked
+  if (/^Viết lại dòng/.test(prompt)) return /<bai>\n([\s\S]*)\n<\/bai>/.exec(prompt)[1];
   if (/^Dịch TRỌN VẸN/.test(prompt)) return 'Bản dịch mẫu: ' + /<bai>\n([\s\S]*)\n<\/bai>/.exec(prompt)[1];
   if (!/Chấm từng bài/.test(prompt)) return '{"noi_gi":"Bài mẫu.","dung_cho":"DGX Spark.","dang_ngo":"Người trả lời chỉ đo được 60."}';
   return [...prompt.matchAll(/<bai so="(\d+)">\n([\s\S]*?)<\/bai>/g)].map(([, n, t]) => `{"so":${n},"diem":${/open source|open-weight|ComfyUI/.test(t) && !/RTX 5090 now/.test(t) ? 90 : 10}}`).join('\n');
@@ -33,7 +34,7 @@ async function start(from, { config = true, video = false } = {}) {
     if (r.request().serviceWorker()) {
       if (u.host === MODEL) {
         if (!model.on) return r.abort();
-        const prompt = r.request().postDataJSON().messages[0].content; model.asked.push(prompt);
+        const prompt = r.request().postDataJSON().messages[0].content; (/^(Dịch TRỌN VẸN|Viết lại dòng)/.test(prompt) ? model.dich : model.asked).push(prompt);
         return LIVE ? r.continue() : r.fulfill({ json: { choices: [{ message: { content: answer(prompt) } }] } });
       }
       if (u.host === 'api.fxtwitter.com') { const i = +u.pathname.split('/').pop() - 1000; return r.fulfill({ json: { status: { id: String(1000 + i), text: (BAI[i]?.[2].replace(/<[^>]+>/g, '') || 'x') + '\n\n' + LONG }, thread: [], replies: [{ id: '1', text: 'Chạy thử chỉ được 60 tok/s, không phải 149.', author: { screen_name: 'nguoithu_mau' } }] } }); }
@@ -71,7 +72,7 @@ const filled = (page, n = 4) => page.waitForFunction((n) => +document.getElement
   if (LIVE) console.log(list.join('\n---\n'));
   ok('goodPosts', list.length === 4 && GOOD.every((h) => by(list, h) || (h === 'kiln_mau' && by(list, 'tinnhanh_mau'))), list);
   ok('gradedAndRead', list.every((c) => /AI chấm \d/.test(c) && /Nói gì/.test(c) && /Đáng ngờ/.test(c)), list);
-  ok('noAdSent', !model.asked.some((p) => /RTX 5090 now available/.test(p)), 'an ad was sent to the model');
+  ok('noAdSent', !model.asked.concat(model.dich).some((p) => /RTX 5090 now available/.test(p)), 'an ad was sent to the model');
   // the whole original, its whole translation and the analysis, each on its own, at every width
   const parts = await page.$$eval('.dx-card', (l) => l.map((c) => ['.dx-goc', '.dx-viet', '.dx-xet'].map((q) => c.querySelector(q)?.innerText || '')));
   if (LIVE) console.log(parts.map((p) => p.join('\n   ====\n')).join('\n---------\n'));

@@ -810,7 +810,7 @@
     var alias = FONT_ALIAS[s.fontFamily];
     if (s.fontFamily) loadFontLink(alias || s.fontFamily);
     var fam = "'" + s.fontFamily + "', " + (alias ? "'" + alias + "', " : '') + "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    var textSel = '[data-testid="tweetText"], [data-testid="tweetText"] *';
+    var textSel = '[data-testid="tweetText"], [data-testid="tweetText"] *, [data-fc-vi="post"], [data-fc-vi="post"] > span, [data-fc-vi="post"] a';
     style.textContent =
       // No family chosen: keep X's own font.
       (s.fontFamily ? 'body, body * { font-family: ' + fam + ' !important; }\n' : '') +

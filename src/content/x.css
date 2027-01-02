@@ -167,6 +167,30 @@ html.fc-home [data-fc-hdr] {
   overflow: visible !important;
 }
 
+/* The Vietnamese translation (public/x-dich.js) in the place of the original. */
+[data-fc-src="vi"] { display: none !important; }
+[data-fc-vi] {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  max-height: none !important;
+  overflow: visible !important;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-fc-vi] > [hidden] { display: none; }
+[data-fc-vi] a { color: #1d9bf0; text-decoration: none; }
+[data-fc-vi] a:hover { text-decoration: underline; }
+[data-fc-vi] > button {
+  display: block;
+  padding: 4px 0;
+  border: 0;
+  color: #1d9bf0;
+  background: none;
+  font-size: 13px !important;
+  cursor: pointer;
+}
+[data-fc-vi="late"] { color: #71767b; font-size: 13px; }
+
 /* Floating buttons: layout pill (#fc-layout), grid on/off (#fc-gridtoggle) and
    the userscript text panel (#xab-fab) are icon-only soft-corner squares with one
    style. Phones and touch screens: a row in the page itself, see below. Elsewhere: one

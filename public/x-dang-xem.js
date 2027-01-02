@@ -93,7 +93,7 @@
   }
   function isAd(art) {
     return !!art.closest('[data-xab-hidden]') || [].some.call(art.querySelectorAll('span'), function (e) {
-      return !e.firstElementChild && AD.test(e.textContent.trim().normalize('NFC')) && !e.closest('[data-testid="tweetText"], [data-testid="User-Name"]');
+      return !e.firstElementChild && AD.test(e.textContent.trim().normalize('NFC')) && !e.closest('[data-testid="tweetText"], [data-testid="User-Name"], [data-fc-vi]');
     });
   }
   function read(art, time) {

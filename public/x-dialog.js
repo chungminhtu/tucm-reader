@@ -262,9 +262,12 @@
     var box = el('fc-pv-pics'); box.dataset.n = out.length; box.append.apply(box, out);
     return box;
   }
+  // The words of a post's translation (public/x-dich.js) when it stands in the place of the original.
+  function shownText(t) { return t.getAttribute('data-fc-src') === 'vi' && t.nextElementSibling && t.nextElementSibling.querySelector('span') || t; }
   function text(root, skip) {
     var t = [].find.call(root.querySelectorAll('[data-testid="tweetText"]'), function (n) { return !(skip && skip.contains(n)); });
     if (!t) return '';
+    t = shownText(t);
     var c = getComputedStyle(t), e = say(el('fc-pv-text'), t);
     e.dir = 'auto';
     ['fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'whiteSpace'].forEach(function (k) { e.style[k] = c[k]; });
@@ -304,7 +307,7 @@
   function learn(post) {
     var av = post.querySelector('[data-testid="Tweet-User-Avatar"]'), tx = post.querySelector('[data-testid="tweetText"]');
     if (!av || !tx || frame.contentWindow.scrollY) return;
-    var a = av.getBoundingClientRect(), t = tx.getBoundingClientRect(), gap = t.top - a.bottom;
+    var a = av.getBoundingClientRect(), t = shownText(tx).getBoundingClientRect(), gap = t.top - a.bottom;
     if (a.top >= 0 && a.top < 150 && a.left >= 0 && a.left < 100 && gap >= 0 && gap < 60) place = { top: a.top, left: a.left, gap: gap };
   }
 

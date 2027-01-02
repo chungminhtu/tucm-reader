@@ -53,6 +53,12 @@ export default defineManifest({
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',
   }, {
+    // Shared: every post in Vietnamese, also in the post dialog's frame.
+    js: ['public/x-dich.js'],
+    matches: ['https://x.com/*', 'https://twitter.com/*'],
+    run_at: 'document_idle',
+    all_frames: true,
+  }, {
     js: ['public/x-update.js'],
     matches: ['https://x.com/*', 'https://twitter.com/*'],
     run_at: 'document_idle',

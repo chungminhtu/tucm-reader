@@ -66,7 +66,7 @@
   }
 
   function shouldSkip(el) {
-    if (el.closest('[data-testid="tweetText"]')) return true;
+    if (el.closest('[data-testid="tweetText"], [data-fc-vi]')) return true;
     if (el.closest('[contenteditable="true"]')) return true;
     if (el.closest('[data-testid="UserName"]')) return true;
     var a = el.closest('a[href]');

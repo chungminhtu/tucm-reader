@@ -1,5 +1,5 @@
 import mainScript from './content/main.ts?script&iife'
-import { deep, grade, full } from './shared/ai'
+import { deep, grade, full, viet } from './shared/ai'
 import { siteHosts, sitePattern } from './shared/sites'
 
 // Background service worker - fetches Google Fonts CSS and converts font URLs to data URIs to bypass CSP
@@ -68,6 +68,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     })();
 
     return true; // Keep channel open for async response
+  }
+
+  // public/x-dich.js. An empty answer = no model in this copy; retry = it did not answer this time.
+  if (message.type === 'VIET') {
+    viet(message.text).then((value) => sendResponse({ value }), () => sendResponse({ retry: true }));
+    return true;
   }
 
   // public/x-dang-xem.js. No value = no model: the page goes on with its word rules.
